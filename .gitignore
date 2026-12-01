@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.local/
+.env*
+!.env.example
+*.tsbuildinfo
+.vercel/
+public/review/onboarding.html

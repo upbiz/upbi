@@ -1,0 +1,73 @@
+{
+  "profile": "order.context@1.0.0-rc.1",
+  "issuer": "https://issuer.example.test",
+  "business": {
+    "id": "b7K",
+    "type": "Organization",
+    "revision": 1,
+    "name": "Daybreak Coffee"
+  },
+  "offerings": [
+    {
+      "id": "r32",
+      "type": "Service",
+      "revision": 1,
+      "name": "Team Coffee Break"
+    }
+  ],
+  "locations": [
+    {
+      "id": "r14",
+      "type": "Place",
+      "revision": 1,
+      "name": "Market Kitchen"
+    },
+    {
+      "id": "r62",
+      "type": "Place",
+      "revision": 1,
+      "name": "Station Kiosk"
+    }
+  ],
+  "rules": [
+    {
+      "id": "r25",
+      "type": "OrderEligibility",
+      "revision": 1,
+      "offeringId": "r32",
+      "locationId": "r62",
+      "participation": "excluded",
+      "minimumGuests": []
+    },
+    {
+      "id": "r81",
+      "type": "OrderEligibility",
+      "revision": 1,
+      "offeringId": "r32",
+      "locationId": "r14",
+      "participation": "included",
+      "minimumGuests": [
+        12
+      ]
+    }
+  ],
+  "audiences": [],
+  "approvedCopy": [],
+  "entries": [
+    {
+      "id": "r93",
+      "type": "KnowledgeEntry",
+      "revision": 1,
+      "about": [
+        "r14",
+        "r32"
+      ],
+      "body": "For pickup before 8 a.m. at Market Kitchen, use the Oak Street entrance.",
+      "condition": {
+        "kind": "beforeLocalTime",
+        "time": "08:00",
+        "timeZone": "America/Chicago"
+      }
+    }
+  ]
+}

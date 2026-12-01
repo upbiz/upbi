@@ -1,0 +1,146 @@
+{
+  "runAt": "2026-12-01T20:53:20.186Z",
+  "database": "New, empty PostgreSQL database on loopback",
+  "server": "18.3",
+  "migrations": [
+    "001_daybreak.sql",
+    "002_source_notes.sql",
+    "003_milestone.sql"
+  ],
+  "secondRun": "identical checksums and application timestamps",
+  "productionBuild": true,
+  "walkthrough": [
+    {
+      "check": "Same order before approval",
+      "observation": "Both independently launched CLIs returned ineligible at revision 1 and minimum 12."
+    },
+    {
+      "check": "Grant and evidence isolation",
+      "observation": "Same linked-entry request returned zero entries for Promotions and one for Support. Private and pending records stayed hidden through record, search and evidence reads."
+    },
+    {
+      "check": "Same order after approval",
+      "observation": "Both CLIs returned eligible at revision 2 and minimum 10. Only Support applied the Oak Street entrance instruction at 07:45 Chicago."
+    },
+    {
+      "check": "Revoke and refresh both",
+      "observation": "Promotions returned HTTP 401; a fresh Support request still returned eligible and retrieved its pickup instruction."
+    },
+    {
+      "check": "Minimum readable, participation private or absent",
+      "observation": "Both actual CLIs read the typed minimum of 10 and answered unknown in both states. Direct reads, searches, linked records and snapshots were identical. Both clients still declined the explicitly excluded kiosk."
+    },
+    {
+      "check": "Stale proposal",
+      "observation": "Approval rejected the stale revision; the owner sees base 12, current 11, proposed 10."
+    },
+    {
+      "check": "Juniper fixed local cutoff",
+      "observation": "Support applied the literal 07:00 instruction at 06:59:59 and omitted it at 07:00 in America/Chicago."
+    }
+  ],
+  "additional": [
+    {
+      "check": "Presentation change",
+      "observed": {
+        "from": "Catering / Order eligibility",
+        "to": "Order desk / Group order minimum",
+        "sameId": true,
+        "sameResponses": true,
+        "sameProfile": true
+      }
+    },
+    {
+      "check": "Chamber proposal and audience",
+      "observed": {
+        "base": "Team organizers",
+        "approved": "Office managers organizing team breakfasts",
+        "existingRecord": true,
+        "recipient": [
+          "Promotions"
+        ],
+        "partnerReadGrant": false,
+        "replayedOnce": true,
+        "privateEvidence": true
+      }
+    },
+    {
+      "check": "Juniper consent, eligibility and new entry",
+      "observed": {
+        "offering": "Office Breakfast Box",
+        "location": "Oak Street Bakery",
+        "guests": 8,
+        "both": "eligible",
+        "cutoff": "07:00 America/Chicago",
+        "entryAudience": [
+          "Support"
+        ],
+        "privateAndPendingHidden": true
+      }
+    },
+    {
+      "check": "Grant expiry",
+      "observed": {
+        "before": 200,
+        "after": 401,
+        "otherGrant": 200,
+        "clock": "PostgreSQL wall clock"
+      }
+    },
+    {
+      "check": "Knowledge-time financial read",
+      "observed": {
+        "period": "October 2026",
+        "knownNov5": "USD 18400.00",
+        "current": "USD 18140.00",
+        "atRevisionBoundary": 2,
+        "beforeFirst": 404,
+        "noHistoryPermission": 403,
+        "lostRecord": 404,
+        "lostCitation": [],
+        "sourceWithdrawn": 404,
+        "revoked": 401
+      }
+    },
+    {
+      "check": "Field split with a pinned older CLI",
+      "observed": {
+        "frozenValues": [
+          "One to five stores",
+          {
+            "max": 50,
+            "min": 1,
+            "unit": "employees"
+          },
+          "10–50"
+        ],
+        "resolved": [
+          {
+            "field": "fixture:targetEmployeeCount",
+            "value": {
+              "max": 50,
+              "min": 1
+            }
+          },
+          {
+            "field": "fixture:targetLocationCount",
+            "value": {
+              "max": 5,
+              "min": 1
+            }
+          }
+        ],
+        "ambiguous": {
+          "value": "10–50",
+          "reason": "Unit missing",
+          "replacements": 0
+        },
+        "lineage": "permission-filtered",
+        "rerun": "same IDs",
+        "windowEnd": 410,
+        "hidden": 404,
+        "revoked": 401
+      }
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "order": {
+    "business": "Daybreak Coffee",
+    "offering": "Team Coffee Break",
+    "location": "Market Kitchen",
+    "guests": 10,
+    "pickupAt": "2026-12-02T13:45:00Z"
+  },
+  "before": {
+    "promotions": {
+      "eligibility": "ineligible",
+      "minimum": 12,
+      "revision": 1,
+      "answer": "Exclude this order from the promotion.",
+      "audience": [
+        "Team organizers"
+      ],
+      "approvedCopy": [
+        "Bring the coffee bar to your team breakfast."
+      ],
+      "pickupEntries": 0
+    },
+    "support": {
+      "eligibility": "ineligible",
+      "minimum": 12,
+      "revision": 1,
+      "answer": "The minimum at Market Kitchen is 12 guests.",
+      "pickup": {
+        "mode": "omit",
+        "text": null
+      },
+      "pickupEntries": 1
+    }
+  },
+  "after": {
+    "promotions": {
+      "eligibility": "eligible",
+      "minimum": 10,
+      "revision": 2,
+      "answer": "Include this order in the promotion.",
+      "audience": [
+        "Team organizers"
+      ],
+      "approvedCopy": [
+        "Bring the coffee bar to your team breakfast."
+      ],
+      "pickupEntries": 0
+    },
+    "support": {
+      "eligibility": "eligible",
+      "minimum": 10,
+      "revision": 2,
+      "answer": "Yes. 10 guests meet the Market Kitchen minimum.",
+      "pickup": {
+        "mode": "apply",
+        "text": "For pickup before 8 a.m. at Market Kitchen, use the Oak Street entrance."
+      },
+      "pickupEntries": 1
+    }
+  },
+  "afterRevoke": {
+    "promotions": {
+      "status": 401
+    },
+    "support": {
+      "status": 200,
+      "eligibility": "eligible"
+    }
+  },
+  "checks": [
+    {
+      "check": "Same order before approval",
+      "observation": "Both independently launched CLIs returned ineligible at revision 1 and minimum 12."
+    },
+    {
+      "check": "Grant and evidence isolation",
+      "observation": "Same linked-entry request returned zero entries for Promotions and one for Support. Private and pending records stayed hidden through record, search and evidence reads."
+    },
+    {
+      "check": "Same order after approval",
+      "observation": "Both CLIs returned eligible at revision 2 and minimum 10. Only Support applied the Oak Street entrance instruction at 07:45 Chicago."
+    },
+    {
+      "check": "Revoke and refresh both",
+      "observation": "Promotions returned HTTP 401; a fresh Support request still returned eligible and retrieved its pickup instruction."
+    },
+    {
+      "check": "Minimum readable, participation private or absent",
+      "observation": "Both actual CLIs read the typed minimum of 10 and answered unknown in both states. Direct reads, searches, linked records and snapshots were identical. Both clients still declined the explicitly excluded kiosk."
+    },
+    {
+      "check": "Stale proposal",
+      "observation": "Approval rejected the stale revision; the owner sees base 12, current 11, proposed 10."
+    },
+    {
+      "check": "Juniper fixed local cutoff",
+      "observation": "Support applied the literal 07:00 instruction at 06:59:59 and omitted it at 07:00 in America/Chicago."
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "profile": "order.context@1.0.0-rc.1",
+  "issuer": "https://issuer.example.test",
+  "business": {
+    "id": "b2J",
+    "type": "Organization",
+    "revision": 1,
+    "name": "Juniper Bakeshop"
+  },
+  "offerings": [
+    {
+      "id": "r32",
+      "type": "Service",
+      "revision": 1,
+      "name": "Office Breakfast Box"
+    }
+  ],
+  "locations": [
+    {
+      "id": "r38",
+      "type": "Place",
+      "revision": 1,
+      "name": "Oak Street Bakery"
+    }
+  ],
+  "rules": [
+    {
+      "id": "r55",
+      "type": "OrderEligibility",
+      "revision": 1,
+      "offeringId": "r32",
+      "locationId": "r38",
+      "participation": "included",
+      "minimumGuests": [
+        8
+      ]
+    }
+  ],
+  "audiences": [],
+  "approvedCopy": [],
+  "entries": [
+    {
+      "id": "r60",
+      "type": "KnowledgeEntry",
+      "revision": 1,
+      "about": [
+        "r32",
+        "r38"
+      ],
+      "body": "For pickup before 7 a.m. local time, ring the side-door bell.",
+      "condition": {
+        "kind": "beforeLocalTime",
+        "time": "07:00",
+        "timeZone": "America/Chicago"
+      }
+    }
+  ]
+}

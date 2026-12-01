@@ -1,0 +1,335 @@
+{
+  "notice": "Envelope labels in this file group requests from different principals. Each response property is the exact example HTTP body.",
+  "discover": {
+    "grantId": "g82",
+    "request": "GET /api/v1/discover",
+    "status": 200,
+    "response": {
+      "issuer": "https://issuer.example.test",
+      "businessId": "b7K",
+      "registryVersion": "1.0.0-rc.1",
+      "registryHref": "/api/v1/registry",
+      "registrySha256": "30ef1ed670731c459752b5810e29d29003e25b3eb07146ffab74be39094ee2a3",
+      "profiles": [
+        {
+          "id": "order.context@1.0.0-rc.1",
+          "readHref": "/api/v1/context?profile=order.context@1.0.0-rc.1",
+          "sha256": "d104778e93e3d073899ad8c86b2ab1153e0461249697820f1c18aa2ab931bd53"
+        }
+      ],
+      "actions": [
+        "context:read"
+      ]
+    }
+  },
+  "findPickup": {
+    "request": "GET /api/v1/records/r32/related?relation=entry%3Aabout&direction=in&profile=order.context@1.0.0-rc.1",
+    "support": {
+      "grantId": "g82",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "r93",
+            "type": "KnowledgeEntry",
+            "revision": 1,
+            "about": [
+              "r14",
+              "r32"
+            ],
+            "body": "For pickup before 8 a.m. at Market Kitchen, use the Oak Street entrance.",
+            "condition": {
+              "kind": "beforeLocalTime",
+              "time": "08:00",
+              "timeZone": "America/Chicago"
+            }
+          }
+        ]
+      }
+    },
+    "promotions": {
+      "grantId": "g41",
+      "status": 200,
+      "response": {
+        "items": []
+      }
+    }
+  },
+  "submit": {
+    "grantId": "g41",
+    "request": "POST /api/v1/proposals",
+    "headers": {
+      "Idempotency-Key": "daybreak-review-001"
+    },
+    "body": {
+      "recordId": "r81",
+      "fieldId": "order:minimumGuests",
+      "baseRevision": 1,
+      "proposedValue": [
+        10
+      ],
+      "evidence": {
+        "label": "Kitchen order sheet",
+        "excerpt": "Team Coffee Break at Market Kitchen accepts groups of 10 or more."
+      }
+    },
+    "status": 201,
+    "response": {
+      "id": "q17",
+      "status": "pending"
+    }
+  },
+  "ownerReview": {
+    "request": "GET /api/v1/owner/reviews",
+    "status": 200,
+    "response": {
+      "items": [
+        {
+          "id": "q17",
+          "status": "pending",
+          "recordId": "r81",
+          "fieldId": "order:minimumGuests",
+          "offeringId": "r32",
+          "locationId": "r14",
+          "baseRevision": 1,
+          "currentRevision": 1,
+          "baseValue": [12],
+          "currentValue": [
+            12
+          ],
+          "proposedValue": [
+            10
+          ],
+          "submittedBy": {
+            "id": "a11",
+            "label": "Promotions"
+          },
+          "submittedAt": "2026-12-01T14:55:00Z",
+          "evidence": {
+            "id": "s85",
+            "label": "Kitchen order sheet",
+            "excerpt": "Team Coffee Break at Market Kitchen accepts groups of 10 or more.",
+            "visibility": "reviewer"
+          },
+          "eligibleGrantIds": [
+            "g41",
+            "g82"
+          ],
+          "decidedBy": null,
+          "decidedAt": null
+        },
+        {
+          "id": "q26",
+          "status": "pending",
+          "recordId": "r46",
+          "fieldId": "brief:audience",
+          "offeringId": "r32",
+          "baseRevision": 1,
+          "currentRevision": 1,
+          "baseValue": "Team organizers",
+          "currentValue": "Team organizers",
+          "proposedValue": "Office managers organizing team breakfasts",
+          "submittedBy": {
+            "id": "c67",
+            "label": "Market District Chamber"
+          },
+          "submittedAt": "2026-12-01T14:40:00Z",
+          "evidence": {
+            "id": "s86",
+            "label": "Chamber member worksheet (fixture)",
+            "excerpt": "Daybreak identifies office managers who book team breakfasts as the intended audience.",
+            "visibility": "reviewer"
+          },
+          "eligibleGrantIds": [
+            "g41"
+          ],
+          "decidedBy": null,
+          "decidedAt": null
+        }
+      ]
+    }
+  },
+  "acceptThreshold": {
+    "request": "POST /api/v1/owner/reviews/q17/decision",
+    "headers": {
+      "Idempotency-Key": "owner-decision-001"
+    },
+    "body": {
+      "decision": "approve",
+      "baseRevision": 1,
+      "releaseToGrantIds": [
+        "g41",
+        "g82"
+      ]
+    },
+    "status": 200,
+    "response": {
+      "id": "q17",
+      "status": "approved",
+      "recordId": "r81",
+      "revision": 2,
+      "decidedBy": {
+        "id": "u49",
+        "label": "Daybreak owner"
+      },
+      "decidedAt": "2026-12-01T15:05:00Z",
+      "releaseToGrantIds": [
+        "g41",
+        "g82"
+      ]
+    }
+  },
+  "staleAlternative": {
+    "precondition": "In a separate run a reviewer has already changed r81 from revision 1 to revision 2 while q17 is pending.",
+    "request": "POST /api/v1/owner/reviews/q17/decision",
+    "body": {
+      "decision": "approve",
+      "baseRevision": 1,
+      "releaseToGrantIds": [
+        "g41",
+        "g82"
+      ]
+    },
+    "status": 409,
+    "response": {
+      "error": {
+        "code": "stale_revision",
+        "message": "The record changed. Review the current revision."
+      }
+    },
+    "reviewerRefresh": {
+      "baseRevision": 1,
+      "currentRevision": 2,
+      "baseValue": [12],
+      "currentValue": [
+        11
+      ],
+      "proposedValue": [
+        10
+      ]
+    },
+    "headers": {
+      "Idempotency-Key": "owner-stale-alternative"
+    }
+  },
+  "acceptChamber": {
+    "request": "POST /api/v1/owner/reviews/q26/decision",
+    "headers": {
+      "Idempotency-Key": "owner-decision-002"
+    },
+    "body": {
+      "decision": "approve",
+      "baseRevision": 1,
+      "releaseToGrantIds": [
+        "g41"
+      ]
+    },
+    "status": 200,
+    "response": {
+      "id": "q26",
+      "status": "approved",
+      "recordId": "r46",
+      "revision": 2,
+      "decidedBy": {
+        "id": "u49",
+        "label": "Daybreak owner"
+      },
+      "decidedAt": "2026-12-01T15:08:00Z",
+      "releaseToGrantIds": [
+        "g41"
+      ]
+    }
+  },
+  "rejectAlternative": {
+    "request": "POST /api/v1/owner/reviews/q26/decision",
+    "headers": {
+      "Idempotency-Key": "owner-decision-reject"
+    },
+    "body": {
+      "decision": "reject",
+      "baseRevision": 1
+    },
+    "status": 200,
+    "response": {
+      "id": "q26",
+      "status": "rejected",
+      "recordId": "r46",
+      "revision": 1,
+      "decidedBy": {
+        "id": "u49",
+        "label": "Daybreak owner"
+      },
+      "decidedAt": "2026-12-01T15:08:00Z",
+      "releaseToGrantIds": []
+    }
+  },
+  "ownerEntry": {
+    "id": "r93",
+    "type": "KnowledgeEntry",
+    "revision": 1,
+    "about": [
+      "r14",
+      "r32"
+    ],
+    "body": "For pickup before 8 a.m. at Market Kitchen, use the Oak Street entrance.",
+    "condition": {
+      "kind": "beforeLocalTime",
+      "time": "08:00",
+      "timeZone": "America/Chicago"
+    },
+    "sourceIds": [
+      "s84"
+    ],
+    "visibility": "grantable",
+    "reviewStatus": "approved",
+    "submittedBy": {
+      "id": "u49",
+      "label": "Daybreak owner"
+    },
+    "submittedAt": "2026-12-01T12:00:00Z",
+    "decidedBy": {
+      "id": "u49",
+      "label": "Daybreak owner"
+    },
+    "decidedAt": "2026-12-01T12:01:00Z",
+    "sourceLabel": "Owner pickup guide (fixture)"
+  },
+  "recordHistory": {
+    "request": "GET /api/v1/owner/records/r81/history",
+    "status": 200,
+    "response": {
+      "items": [
+        {
+          "revision": 1,
+          "value": [
+            12
+          ],
+          "recordedAt": "2026-11-26T16:00:00Z",
+          "sourceIds": [
+            "s80"
+          ],
+          "sourceLabel": "Original catering sheet",
+          "decidedBy": {
+            "id": "u49",
+            "label": "Daybreak owner"
+          }
+        },
+        {
+          "revision": 2,
+          "value": [
+            10
+          ],
+          "recordedAt": "2026-12-01T15:05:00Z",
+          "sourceIds": [
+            "s85"
+          ],
+          "sourceLabel": "Kitchen order sheet",
+          "decidedBy": {
+            "id": "u49",
+            "label": "Daybreak owner"
+          }
+        }
+      ]
+    }
+  }
+}

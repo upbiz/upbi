@@ -1,0 +1,45 @@
+{
+  "profiles": [
+    {
+      "id": "fixture.finance@1.0.0",
+      "types": [
+        "FinancialMetric"
+      ],
+      "fields": [
+        "fixture:netSales"
+      ],
+      "actions": [
+        "record:read",
+        "history:read"
+      ],
+      "selection": "October net sales in USD. knownAt is inclusive knowledge time. Evaluate the selected revision under current access."
+    },
+    {
+      "id": "fixture.audience-size@1.0.0",
+      "types": [
+        "LegacyAudienceSize"
+      ],
+      "fields": [
+        "fixture:targetCompanySize"
+      ],
+      "actions": [
+        "record:read"
+      ],
+      "selection": "Explicit pin. Preserve original JSON and source links subject to current access. Historical sample window ends 2027-01-01T00:00:00Z, exclusive."
+    },
+    {
+      "id": "fixture.audience-size@2.0.0",
+      "types": [
+        "AudienceSizeRange"
+      ],
+      "fields": [
+        "fixture:targetEmployeeCount",
+        "fixture:targetLocationCount"
+      ],
+      "actions": [
+        "record:read"
+      ],
+      "selection": "Inclusive integer ranges with units defined by field ID. Only resolved, explicitly granted replacement records are returned."
+    }
+  ]
+}

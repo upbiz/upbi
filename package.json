@@ -1,0 +1,40 @@
+{
+  "name": "upbi",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
+    "demo:setup": "tsx scripts/local-setup.ts",
+    "demo:connect": "tsx --env-file-if-exists=.env.local scripts/demo-connect.ts",
+    "promotions": "tsx clients/promotions/cli.ts",
+    "support": "tsx clients/support/cli.ts",
+    "legacy:size": "tsx clients/legacy-size/cli.ts",
+    "test:milestone": "tsx --env-file-if-exists=.env.local tests/milestone.ts",
+    "test:fresh": "tsx --env-file-if-exists=.env.local scripts/verify-fresh.ts",
+    "test:clients": "tsx --test tests/clients.test.ts",
+    "test:walkthrough": "tsx --env-file-if-exists=.env.local tests/walkthrough.ts"
+  },
+  "dependencies": {
+    "@radix-ui/react-icons": "^1.3.2",
+    "cytoscape": "^3.33.1",
+    "next": "^16.0.0",
+    "pg": "^8.16.3",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "@types/node": "^22.13.0",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3"
+  },
+  "packageManager": "pnpm@10.7.1"
+}

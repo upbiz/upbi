@@ -1,0 +1,314 @@
+{
+  "businessId": "b7K",
+  "finance": {
+    "profile": "fixture.finance@1.0.0",
+    "currentActions": ["record:read"],
+    "knownAtActions": ["record:read", "history:read"],
+    "current": {
+      "request": "GET /api/v1/records/f70?profile=fixture.finance@1.0.0",
+      "response": {
+        "id": "f70",
+        "type": "FinancialMetric",
+        "revision": 2,
+        "fieldId": "fixture:netSales",
+        "period": {
+          "start": "2026-10-01",
+          "endExclusive": "2026-11-01"
+        },
+        "value": {
+          "kind": "money",
+          "data": {
+            "currency": "USD",
+            "amount": "18140.00"
+          }
+        },
+        "recordedAt": "2026-11-09T16:00:00Z",
+        "sourceIds": [
+          "s72"
+        ]
+      }
+    },
+    "earlier": {
+      "request": "GET /api/v1/records/f70?profile=fixture.finance@1.0.0&knownAt=2026-11-05T23:59:59Z",
+      "response": {
+        "id": "f70",
+        "type": "FinancialMetric",
+        "revision": 1,
+        "fieldId": "fixture:netSales",
+        "period": {
+          "start": "2026-10-01",
+          "endExclusive": "2026-11-01"
+        },
+        "value": {
+          "kind": "money",
+          "data": {
+            "currency": "USD",
+            "amount": "18400.00"
+          }
+        },
+        "recordedAt": "2026-11-02T16:00:00Z",
+        "sourceIds": [
+          "s71"
+        ]
+      }
+    },
+    "atRevisionBoundary": {
+      "knownAt": "2026-11-09T16:00:00Z",
+      "expectedRevision": 2
+    },
+    "beforeFirstKnowledge": {
+      "knownAt": "2026-11-02T15:59:59Z",
+      "status": 404
+    },
+    "accessChecks": [
+      {
+        "case": "Both ordinary app grants request this separate fixture profile",
+        "status": 406
+      },
+      {
+        "case": "Current finance reader lacks history:read and requests knownAt",
+        "status": 403
+      },
+      {
+        "case": "Historical reviewer has lost record permission and requests the earlier date",
+        "status": 404
+      },
+      {
+        "case": "Revoked historical reviewer requests the earlier date",
+        "status": 401
+      },
+      {
+        "case": "The earlier figure remains explicitly released to the reviewer but its citation permission is removed",
+        "status": 200,
+        "expectedRevision": 1,
+        "expectedSourceIds": []
+      }
+    ],
+    "sources": [
+      {
+        "id": "s71",
+        "label": "Original October close (fixture)"
+      },
+      {
+        "id": "s72",
+        "label": "Corrected October close (fixture)"
+      }
+    ]
+  },
+  "split": {
+    "legacyProfile": "fixture.audience-size@1.0.0",
+    "currentProfile": "fixture.audience-size@2.0.0",
+    "migrationAt": "2026-12-01T15:00:00Z",
+    "legacyReadsEndExclusive": "2027-01-01T00:00:00Z",
+    "olderGrant": {
+      "id": "g90",
+      "actions": [
+        "record:read"
+      ],
+      "profiles": [
+        "fixture.audience-size@1.0.0"
+      ],
+      "readRecordIds": [
+        "f21",
+        "f22",
+        "f23"
+      ],
+      "citationSourceIds": [
+        "s62",
+        "s63",
+        "s64"
+      ],
+      "expiresAt": "2027-02-01T00:00:00Z"
+    },
+    "currentGrant": {
+      "id": "g91",
+      "actions": [
+        "record:read"
+      ],
+      "profiles": [
+        "fixture.audience-size@2.0.0"
+      ],
+      "readRecordIds": [
+        "f31",
+        "f32"
+      ],
+      "citationSourceIds": [
+        "s62",
+        "s63"
+      ],
+      "expiresAt": "2027-02-01T00:00:00Z"
+    },
+    "legacyDirectReads": [
+      {
+        "request": "GET /api/v1/records/f21?profile=fixture.audience-size@1.0.0",
+        "beforeMigration": {
+          "id": "f21",
+          "type": "LegacyAudienceSize",
+          "revision": 1,
+          "fieldId": "fixture:targetCompanySize",
+          "value": "One to five stores",
+          "sourceIds": [
+            "s62"
+          ]
+        },
+        "afterMigrationWithinWindow": {
+          "id": "f21",
+          "type": "LegacyAudienceSize",
+          "revision": 1,
+          "fieldId": "fixture:targetCompanySize",
+          "value": "One to five stores",
+          "sourceIds": [
+            "s62"
+          ]
+        }
+      },
+      {
+        "request": "GET /api/v1/records/f22?profile=fixture.audience-size@1.0.0",
+        "beforeMigration": {
+          "id": "f22",
+          "type": "LegacyAudienceSize",
+          "revision": 1,
+          "fieldId": "fixture:targetCompanySize",
+          "value": {
+            "min": 1,
+            "max": 50,
+            "unit": "employees"
+          },
+          "sourceIds": [
+            "s63"
+          ]
+        },
+        "afterMigrationWithinWindow": {
+          "id": "f22",
+          "type": "LegacyAudienceSize",
+          "revision": 1,
+          "fieldId": "fixture:targetCompanySize",
+          "value": {
+            "min": 1,
+            "max": 50,
+            "unit": "employees"
+          },
+          "sourceIds": [
+            "s63"
+          ]
+        }
+      },
+      {
+        "request": "GET /api/v1/records/f23?profile=fixture.audience-size@1.0.0",
+        "beforeMigration": {
+          "id": "f23",
+          "type": "LegacyAudienceSize",
+          "revision": 1,
+          "fieldId": "fixture:targetCompanySize",
+          "value": "10–50",
+          "sourceIds": [
+            "s64"
+          ]
+        },
+        "afterMigrationWithinWindow": {
+          "id": "f23",
+          "type": "LegacyAudienceSize",
+          "revision": 1,
+          "fieldId": "fixture:targetCompanySize",
+          "value": "10–50",
+          "sourceIds": [
+            "s64"
+          ]
+        }
+      }
+    ],
+    "reviewerLineage": [
+      {
+        "id": "f31",
+        "type": "AudienceSizeRange",
+        "revision": 1,
+        "fieldId": "fixture:targetLocationCount",
+        "value": {
+          "min": 1,
+          "max": 5
+        },
+        "predecessorId": "f21",
+        "sourceIds": [
+          "s62"
+        ]
+      },
+      {
+        "id": "f32",
+        "type": "AudienceSizeRange",
+        "revision": 1,
+        "fieldId": "fixture:targetEmployeeCount",
+        "value": {
+          "min": 1,
+          "max": 50
+        },
+        "predecessorId": "f22",
+        "sourceIds": [
+          "s63"
+        ]
+      }
+    ],
+    "currentClientReads": [
+      {
+        "id": "f31",
+        "type": "AudienceSizeRange",
+        "revision": 1,
+        "fieldId": "fixture:targetLocationCount",
+        "value": {
+          "min": 1,
+          "max": 5
+        },
+        "sourceIds": [
+          "s62"
+        ]
+      },
+      {
+        "id": "f32",
+        "type": "AudienceSizeRange",
+        "revision": 1,
+        "fieldId": "fixture:targetEmployeeCount",
+        "value": {
+          "min": 1,
+          "max": 50
+        },
+        "sourceIds": [
+          "s63"
+        ]
+      }
+    ],
+    "reviewQueue": [
+      {
+        "predecessorId": "f23",
+        "sourceIds": [
+          "s64"
+        ],
+        "reviewStatus": "needs_review",
+        "reason": "Unit missing",
+        "replacementIds": []
+      }
+    ],
+    "accessChecks": [
+      {
+        "case": "older grant reads new f31",
+        "status": 404
+      },
+      {
+        "case": "grant without f21 asks for the frozen f21",
+        "status": 404
+      },
+      {
+        "case": "revoked older grant asks for historical or frozen data",
+        "status": 401
+      },
+      {
+        "case": "authorized older grant asks for frozen f21 at the window end",
+        "status": 410
+      },
+      {
+        "case": "f21 remains explicitly released to the older grant during the window but the current citation permission for s62 is removed",
+        "status": 200,
+        "expectedValue": "One to five stores",
+        "expectedSourceIds": []
+      }
+    ]
+  }
+}

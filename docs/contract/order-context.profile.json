@@ -1,0 +1,34 @@
+{
+  "id": "order.context@1.0.0-rc.1",
+  "registry": "1.0.0-rc.1",
+  "schema": "openapi.json#/components/schemas/OrderContext",
+  "recordKey": [
+    "issuer",
+    "business.id",
+    "id"
+  ],
+  "collections": {
+    "business": "Authenticated Organization. Resolve an ambiguous or absent root name to null.",
+    "offerings": "Direct, authorized catalog:provides targets with a single resolved display name.",
+    "locations": "Direct, authorized catalog:location targets with a single resolved display name.",
+    "rules": "Current approved and completely releasable order policies keyed by the exact offering and place. Publish at most one bundle per pair.",
+    "audiences": "Reviewed brief:audience records for a visible offering.",
+    "approvedCopy": "Exact brand:approvedClaim records for a visible offering.",
+    "entries": "Independently permitted, approved standalone entries for which all required about targets are visible."
+  },
+  "eligibility": [
+    "Require a currently authorized full snapshot, one selected visible offering, one selected visible place and a positive integer guest count. Counts and minimums must be exactly representable integers from 1 to 9007199254740991. Return unknown otherwise.",
+    "Find the one rule whose offeringId and locationId both match. A missing, duplicated, contradictory or uninterpretable policy yields unknown.",
+    "Explicit excluded returns ineligible. An excluded rule has no thresholds. Lack of a location or policy never proves exclusion.",
+    "For an included rule use every applicable approved minimum. Empty, invalid, or multiple distinct values yield unknown. Equal duplicates agree.",
+    "With one distinct minimum, guestCount >= minimum is eligible and guestCount < minimum is ineligible."
+  ],
+  "pickup": [
+    "Evaluate eligibility independently of entries. For an instruction on this order match both selected record IDs in entry:about, with exactly one offering and one place.",
+    "For an eligible order, convert its requested pickup instant using the condition's IANA time zone. Apply a beforeLocalTime instruction only strictly before its local HH:MM cutoff.",
+    "With an otherwise matching eligible order and no established instant, optionally quote the full conditional instruction. Omit it from active directions at the cutoff, after the cutoff, at another place or on an ineligible or unknown order. Abstain from applying unfamiliar or missing pickup conditions."
+  ],
+  "ordering": "Sort collections by opaque record ID, reference sets by ID and thresholds numerically. Duplicate identical thresholds have the same meaning. Empty lists represent no visible usable records.",
+  "authorization": "Live checks cover app, principal, business, profile, action, all required record links and supporting-source access or a reviewed release to the named grant. Unknown source rights fail closed. A withdrawn or deleted source suppresses its derivative.",
+  "replacement": "Re-fetch before producing a decision. Replace the previous projection in full. Discard it on revocation or expiry and abstain when a fresh response cannot be obtained."
+}

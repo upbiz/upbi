@@ -1,0 +1,11 @@
+{
+  "profile": "order.context@1.0.0-rc.1",
+  "order": {"offeringId":"r32","locationId":"r14","guestCount":10},
+  "authorizedMinimum": {"id":"m1","type":"MinimumAssertion","revision":2,"fieldId":"order:minimumGuests","offeringId":"r32","locationId":"r14","value":[10]},
+  "discovery": "GET /api/v1/search?profile=order.context@1.0.0-rc.1&q=order%3AminimumGuests",
+  "cases": [
+    {"participation":"private","marketRuleInSnapshot":false,"marketRuleDirectStatus":404,"promotions":"unknown","support":"unknown"},
+    {"participation":"absent","marketRuleInSnapshot":false,"marketRuleDirectStatus":404,"promotions":"unknown","support":"unknown"}
+  ],
+  "stationKiosk": {"participation":"excluded","minimumGuests":[],"promotions":"ineligible","support":"ineligible"}
+}

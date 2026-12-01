@@ -1,0 +1,73 @@
+{
+  "profile": "order.context@1.0.0-rc.1",
+  "issuer": "https://issuer.example.test",
+  "business": {
+    "id": "b7K",
+    "type": "Organization",
+    "revision": 1,
+    "name": "Daybreak Coffee"
+  },
+  "offerings": [
+    {
+      "id": "r32",
+      "type": "Service",
+      "revision": 1,
+      "name": "Team Coffee Break"
+    }
+  ],
+  "locations": [
+    {
+      "id": "r14",
+      "type": "Place",
+      "revision": 1,
+      "name": "Market Kitchen"
+    },
+    {
+      "id": "r62",
+      "type": "Place",
+      "revision": 1,
+      "name": "Station Kiosk"
+    }
+  ],
+  "rules": [
+    {
+      "id": "r25",
+      "type": "OrderEligibility",
+      "revision": 1,
+      "offeringId": "r32",
+      "locationId": "r62",
+      "participation": "excluded",
+      "minimumGuests": []
+    },
+    {
+      "id": "r81",
+      "type": "OrderEligibility",
+      "revision": 1,
+      "offeringId": "r32",
+      "locationId": "r14",
+      "participation": "included",
+      "minimumGuests": [
+        12
+      ]
+    }
+  ],
+  "audiences": [
+    {
+      "id": "r46",
+      "type": "Audience",
+      "revision": 1,
+      "offeringId": "r32",
+      "text": "Team organizers"
+    }
+  ],
+  "approvedCopy": [
+    {
+      "id": "r77",
+      "type": "ApprovedCopy",
+      "revision": 1,
+      "offeringId": "r32",
+      "text": "Bring the coffee bar to your team breakfast."
+    }
+  ],
+  "entries": []
+}

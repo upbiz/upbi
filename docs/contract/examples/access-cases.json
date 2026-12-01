@@ -1,0 +1,250 @@
+{
+  "states": {
+    "pending": "2026-12-01T15:00:00Z. Threshold and chamber proposals pending. Original value 12 is released to both order grants.",
+    "approved": "Owner approved only the threshold and released it to both existing grants at 15:05 UTC.",
+    "revoked": "At 15:06 UTC in this branch the owner revokes Daybreak Promotions g41. Daybreak Support g82 remains active.",
+    "expired": "2026-12-15T00:00:00Z. Daybreak Support has reached its grant expiry.",
+    "sourceDeleted": "Separate branch after threshold approval. The contributing source for revision 2 is deleted."
+  },
+  "privateNote": {
+    "aboutRecordId": "r81",
+    "scope": "reviewer",
+    "source": {
+      "id": "s79",
+      "type": "Evidence",
+      "revision": 1,
+      "label": "Catering desk note",
+      "excerpt": "Owner margin adjustment worksheet."
+    }
+  },
+  "cases": [
+    {
+      "state": "pending",
+      "grant": "g41",
+      "request": "GET /api/v1/context?profile=order.context@1.0.0-rc.1",
+      "status": 200,
+      "bodyFixture": "daybreak-promotions.json"
+    },
+    {
+      "state": "pending",
+      "grant": "g82",
+      "request": "GET /api/v1/context?profile=order.context@1.0.0-rc.1",
+      "status": 200,
+      "bodyFixture": "daybreak-support.json"
+    },
+    {
+      "state": "pending",
+      "grant": "g82",
+      "request": "POST /api/v1/proposals",
+      "status": 403,
+      "errorCode": "forbidden",
+      "bodyFrom": "review-flow.json#/submit/body",
+      "headers": {
+        "Idempotency-Key": "support-proposal-example"
+      }
+    },
+    {
+      "state": "pending",
+      "grant": "g41",
+      "request": "GET /api/v1/records/s79?profile=order.context@1.0.0-rc.1",
+      "status": 404,
+      "errorCode": "unavailable"
+    },
+    {
+      "state": "pending",
+      "grant": "g82",
+      "request": "GET /api/v1/records/s79?profile=order.context@1.0.0-rc.1",
+      "status": 404,
+      "errorCode": "unavailable"
+    },
+    {
+      "state": "pending",
+      "grant": "g41",
+      "request": "GET /api/v1/records/absent-note?profile=order.context@1.0.0-rc.1",
+      "status": 404,
+      "errorCode": "unavailable"
+    },
+    {
+      "state": "pending",
+      "grant": "g41",
+      "request": "GET /api/v1/search?profile=order.context@1.0.0-rc.1&q=Owner%20margin%20adjustment",
+      "status": 200,
+      "itemIds": []
+    },
+    {
+      "state": "pending",
+      "grant": "g82",
+      "request": "GET /api/v1/search?profile=order.context@1.0.0-rc.1&q=Owner%20margin%20adjustment",
+      "status": 200,
+      "itemIds": []
+    },
+    {
+      "state": "pending",
+      "grant": "g41",
+      "request": "GET /api/v1/records/r81/related?profile=order.context@1.0.0-rc.1&relation=evidence%3AsupportedBy&direction=out",
+      "status": 200,
+      "itemIds": []
+    },
+    {
+      "state": "pending",
+      "grant": "g82",
+      "request": "GET /api/v1/records/r81/related?profile=order.context@1.0.0-rc.1&relation=evidence%3AsupportedBy&direction=out",
+      "status": 200,
+      "itemIds": []
+    },
+    {
+      "state": "pending",
+      "grant": "owner-reviewer",
+      "request": "GET /api/v1/records/r81/related?profile=order.context@1.0.0-rc.1&relation=evidence%3AsupportedBy&direction=out",
+      "status": 200,
+      "itemIds": [
+        "s79",
+        "s80"
+      ]
+    },
+    {
+      "state": "pending",
+      "grant": "g82",
+      "request": "GET /api/v1/records/q17?profile=order.context@1.0.0-rc.1",
+      "status": 404,
+      "errorCode": "unavailable"
+    },
+    {
+      "state": "pending",
+      "grant": "g41",
+      "request": "GET /api/v1/records/q17?profile=order.context@1.0.0-rc.1",
+      "status": 404,
+      "errorCode": "unavailable"
+    },
+    {
+      "state": "pending",
+      "grant": "g82",
+      "request": "GET /api/v1/search?profile=order.context@1.0.0-rc.1&q=Office%20managers%20organizing%20team%20breakfasts",
+      "status": 200,
+      "itemIds": []
+    },
+    {
+      "state": "pending",
+      "grant": "g41",
+      "request": "GET /api/v1/search?profile=order.context@1.0.0-rc.1&q=Office%20managers%20organizing%20team%20breakfasts",
+      "status": 200,
+      "itemIds": []
+    },
+    {
+      "state": "pending",
+      "grant": "g41",
+      "request": "GET /api/v1/records/s85?profile=order.context@1.0.0-rc.1",
+      "status": 404,
+      "errorCode": "unavailable"
+    },
+    {
+      "state": "pending",
+      "grant": "g82",
+      "request": "GET /api/v1/records/r32/related?profile=order.context@1.0.0-rc.1&relation=entry%3Aabout&direction=in",
+      "status": 200,
+      "itemIds": [
+        "r93"
+      ]
+    },
+    {
+      "state": "pending",
+      "grant": "g41",
+      "request": "GET /api/v1/records/r32/related?profile=order.context@1.0.0-rc.1&relation=entry%3Aabout&direction=in",
+      "status": 200,
+      "itemIds": []
+    },
+    {
+      "state": "pending",
+      "grant": "g41",
+      "request": "GET /api/v1/records/r93?profile=order.context@1.0.0-rc.1",
+      "status": 404,
+      "errorCode": "unavailable"
+    },
+    {
+      "state": "pending",
+      "grant": "g82",
+      "request": "GET /api/v1/records/r77?profile=order.context@1.0.0-rc.1",
+      "status": 404,
+      "errorCode": "unavailable"
+    },
+    {
+      "state": "pending",
+      "grant": "g24",
+      "request": "GET /api/v1/records/r81?profile=order.context@1.0.0-rc.1",
+      "status": 404,
+      "errorCode": "unavailable"
+    },
+    {
+      "state": "approved",
+      "grant": "g41",
+      "request": "GET /api/v1/context?profile=order.context@1.0.0-rc.1",
+      "status": 200,
+      "bodyFixture": "daybreak-promotions-after.json"
+    },
+    {
+      "state": "approved",
+      "grant": "g82",
+      "request": "GET /api/v1/context?profile=order.context@1.0.0-rc.1",
+      "status": 200,
+      "bodyFixture": "daybreak-support-after.json"
+    },
+    {
+      "state": "approved",
+      "grant": "g82",
+      "request": "GET /api/v1/records/r81/related?profile=order.context@1.0.0-rc.1&relation=evidence%3AsupportedBy&direction=out",
+      "status": 200,
+      "itemIds": []
+    },
+    {
+      "state": "approved",
+      "grant": "owner-reviewer",
+      "request": "POST /api/v1/owner/grants/g41/revoke",
+      "status": 204
+    },
+    {
+      "state": "revoked",
+      "grant": "g41",
+      "request": "GET /api/v1/context?profile=order.context@1.0.0-rc.1",
+      "status": 401,
+      "errorCode": "invalid_grant"
+    },
+    {
+      "state": "revoked",
+      "grant": "g41",
+      "request": "GET /api/v1/search?profile=order.context@1.0.0-rc.1&q=Team%20Coffee%20Break",
+      "status": 401,
+      "errorCode": "invalid_grant"
+    },
+    {
+      "state": "revoked",
+      "grant": "g41",
+      "request": "GET /api/v1/records/r81/related?profile=order.context@1.0.0-rc.1&relation=evidence%3AsupportedBy&direction=out",
+      "status": 401,
+      "errorCode": "invalid_grant"
+    },
+    {
+      "state": "revoked",
+      "grant": "g82",
+      "request": "GET /api/v1/context?profile=order.context@1.0.0-rc.1",
+      "status": 200,
+      "bodyFixture": "daybreak-support-after.json"
+    },
+    {
+      "state": "expired",
+      "grant": "g82",
+      "request": "GET /api/v1/context?profile=order.context@1.0.0-rc.1",
+      "status": 401,
+      "errorCode": "invalid_grant"
+    },
+    {
+      "state": "sourceDeleted",
+      "grant": "g82",
+      "request": "GET /api/v1/context?profile=order.context@1.0.0-rc.1",
+      "status": 200,
+      "omittedRecordIds": [
+        "r81"
+      ],
+      "expectedMarketEligibility": "unknown"
+    }
+  ]
+}

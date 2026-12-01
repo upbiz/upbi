@@ -1,0 +1,58 @@
+{
+  "profile": "order.context@1.0.0-rc.1",
+  "issuer": "https://issuer.example.test",
+  "business": {
+    "id": "b2J",
+    "type": "Organization",
+    "revision": 1,
+    "name": "Juniper Bakeshop"
+  },
+  "offerings": [
+    {
+      "id": "r32",
+      "type": "Service",
+      "revision": 1,
+      "name": "Office Breakfast Box"
+    }
+  ],
+  "locations": [
+    {
+      "id": "r38",
+      "type": "Place",
+      "revision": 1,
+      "name": "Oak Street Bakery"
+    }
+  ],
+  "rules": [
+    {
+      "id": "r55",
+      "type": "OrderEligibility",
+      "revision": 1,
+      "offeringId": "r32",
+      "locationId": "r38",
+      "participation": "included",
+      "minimumGuests": [
+        8
+      ]
+    }
+  ],
+  "audiences": [
+    {
+      "id": "r28",
+      "type": "Audience",
+      "revision": 1,
+      "offeringId": "r32",
+      "text": "Office administrators"
+    }
+  ],
+  "approvedCopy": [
+    {
+      "id": "r18",
+      "type": "ApprovedCopy",
+      "revision": 1,
+      "offeringId": "r32",
+      "text": "Breakfast boxes for your next team meeting."
+    }
+  ],
+  "entries": []
+}

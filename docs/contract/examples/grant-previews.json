@@ -1,0 +1,112 @@
+[
+  {
+    "id": "g41",
+    "issuer": "https://issuer.example.test",
+    "businessId": "b7K",
+    "appId": "a11",
+    "appName": "Promotions",
+    "principalId": "p12",
+    "profile": "order.context@1.0.0-rc.1",
+    "expiresAt": "2026-12-15T00:00:00Z",
+    "actions": [
+      "context:read",
+      "change:propose"
+    ],
+    "readRecordIds": [
+      "b7K",
+      "r14",
+      "r25",
+      "r32",
+      "r46",
+      "r62",
+      "r77",
+      "r81"
+    ],
+    "citationSourceIds": [],
+    "releaseOnIssue": [{"recordId": "r81", "revision": 1}],
+    "proposalTargets": [
+      {
+        "recordId": "r81",
+        "fieldId": "order:minimumGuests"
+      }
+    ]
+  },
+  {
+    "id": "g82",
+    "issuer": "https://issuer.example.test",
+    "businessId": "b7K",
+    "appId": "a29",
+    "appName": "Support",
+    "principalId": "p28",
+    "profile": "order.context@1.0.0-rc.1",
+    "expiresAt": "2026-12-15T00:00:00Z",
+    "actions": [
+      "context:read"
+    ],
+    "readRecordIds": [
+      "b7K",
+      "r14",
+      "r25",
+      "r32",
+      "r62",
+      "r81",
+      "r93"
+    ],
+    "citationSourceIds": [],
+    "releaseOnIssue": [{"recordId": "r81", "revision": 1}, {"recordId": "r93", "revision": 1}],
+    "proposalTargets": []
+  },
+  {
+    "id": "g24",
+    "issuer": "https://issuer.example.test",
+    "businessId": "b2J",
+    "appId": "a11",
+    "appName": "Promotions",
+    "principalId": "p56",
+    "profile": "order.context@1.0.0-rc.1",
+    "expiresAt": "2026-12-15T00:00:00Z",
+    "actions": [
+      "context:read",
+      "change:propose"
+    ],
+    "readRecordIds": [
+      "b2J",
+      "r18",
+      "r28",
+      "r32",
+      "r38",
+      "r55"
+    ],
+    "citationSourceIds": [],
+    "releaseOnIssue": [],
+    "proposalTargets": [
+      {
+        "recordId": "r55",
+        "fieldId": "order:minimumGuests"
+      }
+    ]
+  },
+  {
+    "id": "g63",
+    "issuer": "https://issuer.example.test",
+    "businessId": "b2J",
+    "appId": "a29",
+    "appName": "Support",
+    "principalId": "p84",
+    "profile": "order.context@1.0.0-rc.1",
+    "expiresAt": "2026-12-15T00:00:00Z",
+    "actions": [
+      "context:read"
+    ],
+    "readRecordIds": [
+      "b2J",
+      "r32",
+      "r38",
+      "r55",
+      "r60"
+    ],
+    "citationSourceIds": [],
+    "releaseOnIssue": [{"recordId": "r60", "revision": 1}],
+    "proposalTargets": []
+  }
+]

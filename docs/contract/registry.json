@@ -1,0 +1,267 @@
+{
+  "version": "1.0.0-rc.1",
+  "status": "proposed",
+  "workflowProfile": "order.context@1.0.0-rc.1",
+  "namespaces": {
+    "identity": "urn:upbi:term:identity:",
+    "catalog": "urn:upbi:term:catalog:",
+    "brand": "urn:upbi:term:brand:",
+    "order": "https://upbi.dev/ns/order#",
+    "brief": "https://upbi.dev/ns/brief#",
+    "entry": "https://upbi.dev/ns/entry#",
+    "pickup": "https://upbi.dev/ns/pickup#",
+    "fixture": "https://upbi.dev/ns/fixtures/checkpoint-2#"
+  },
+  "fields": [
+    {
+      "id": "identity:name",
+      "label": "Display name / Offering name / Location name",
+      "subjects": [
+        "Organization",
+        "Product",
+        "Service",
+        "Place"
+      ],
+      "valueType": "one resolved text per subject",
+      "wire": [
+        "business.name",
+        "offerings[].name",
+        "locations[].name"
+      ],
+      "meaning": "Preferred public-facing label for the identified subject.",
+      "decision": "Both clients name the business, show selectable offerings and places, and address the selected records by ID.",
+      "origin": "reuse"
+    },
+    {
+      "id": "catalog:provides",
+      "label": "Offerings",
+      "subjects": [
+        "Organization"
+      ],
+      "valueType": "set of offering references",
+      "wire": [
+        "offerings[].id"
+      ],
+      "meaning": "Named offerings directly provided by this business.",
+      "decision": "Both clients discover which offering the owner has shared.",
+      "origin": "reuse"
+    },
+    {
+      "id": "catalog:location",
+      "label": "Operating locations",
+      "subjects": [
+        "Organization"
+      ],
+      "valueType": "set of Place references",
+      "wire": [
+        "locations[].id"
+      ],
+      "meaning": "Named places operated by this business. Inclusion here establishes business membership only.",
+      "decision": "Both clients present location choices and distinguish a named, excluded kiosk from an unknown place.",
+      "origin": "reuse"
+    },
+    {
+      "id": "order:forOffering",
+      "label": "Offering",
+      "subjects": [
+        "OrderEligibility",
+        "Audience",
+        "ApprovedCopy"
+      ],
+      "valueType": "one Service or Product reference",
+      "wire": [
+        "rules[].offeringId",
+        "audiences[].offeringId",
+        "approvedCopy[].offeringId"
+      ],
+      "meaning": "Offering to which this policy or brief input applies.",
+      "decision": "Join the location rule, audience and approved wording to the selected offering.",
+      "origin": "new"
+    },
+    {
+      "id": "order:atLocation",
+      "label": "Applies at",
+      "subjects": [
+        "OrderEligibility"
+      ],
+      "valueType": "one Place reference",
+      "wire": [
+        "rules[].locationId"
+      ],
+      "meaning": "Exact place to which this order policy applies.",
+      "decision": "Join the selected pickup site to its policy without matching its label.",
+      "origin": "new"
+    },
+    {
+      "id": "order:participation",
+      "label": "Location eligibility",
+      "subjects": [
+        "OrderEligibility"
+      ],
+      "valueType": "one enum: included | excluded",
+      "wire": [
+        "rules[].participation"
+      ],
+      "meaning": "Owner-approved participation for this exact offering and location.",
+      "decision": "Both clients can explicitly decline the kiosk or evaluate the minimum at a participating site.",
+      "origin": "new"
+    },
+    {
+      "id": "order:minimumGuests",
+      "label": "Minimum guests",
+      "subjects": [
+        "OrderEligibility"
+      ],
+      "valueType": "array of positive integer guest counts",
+      "wire": [
+        "rules[].minimumGuests"
+      ],
+      "meaning": "All applicable approved minimum assertions for this exact pair. Equal values agree. One distinct count is the inclusive lower bound.",
+      "decision": "Both clients compare guest count to that lower bound. Promotions may propose its replacement on its named rule.",
+      "origin": "qualified successor concept to example.cafe:minimumGuests"
+    },
+    {
+      "id": "brief:audience",
+      "label": "Intended audience",
+      "subjects": [
+        "Audience"
+      ],
+      "valueType": "one text per audience record",
+      "wire": [
+        "audiences[].text"
+      ],
+      "meaning": "Reviewed audience description for the linked offering.",
+      "decision": "Promotions names whom the brief targets, independently of order eligibility.",
+      "origin": "new"
+    },
+    {
+      "id": "brand:approvedClaim",
+      "label": "Approved message",
+      "subjects": [
+        "Organization",
+        "Brand",
+        "Product",
+        "Service"
+      ],
+      "valueType": "set of exact text values per subject",
+      "wire": [
+        "approvedCopy[].text"
+      ],
+      "meaning": "Wording the business has confirmed for external use. The subject in this profile is the linked offering.",
+      "decision": "Promotions quotes this sentence verbatim in its brief.",
+      "origin": "reuse term; extend profile projection"
+    },
+    {
+      "id": "entry:body",
+      "label": "Standalone entry",
+      "subjects": [
+        "KnowledgeEntry"
+      ],
+      "valueType": "one verbatim text",
+      "wire": [
+        "entries[].body"
+      ],
+      "meaning": "An independently reviewed fact or exception with its own record identity.",
+      "decision": "Support can quote the full conditional pickup instruction.",
+      "origin": "new; informed by operations:instruction"
+    },
+    {
+      "id": "entry:about",
+      "label": "Linked records",
+      "subjects": [
+        "KnowledgeEntry"
+      ],
+      "valueType": "set of record references",
+      "wire": [
+        "entries[].about"
+      ],
+      "meaning": "Records the entry concerns. The pickup example links exactly one offering and one location.",
+      "decision": "Support discovers the entry by relationship and confirms that both selected IDs match.",
+      "origin": "new"
+    },
+    {
+      "id": "pickup:beforeLocal",
+      "label": "Applies before local time",
+      "subjects": [
+        "KnowledgeEntry"
+      ],
+      "valueType": "optional condition {kind: beforeLocalTime, time: HH:MM, timeZone: IANA name}",
+      "wire": [
+        "entries[].condition"
+      ],
+      "meaning": "Exclusive local wall-clock cutoff for the linked place. Midnight is 00:00. Interpret the pickup instant in the supplied zone.",
+      "decision": "Support applies the instruction only at the matching place before the cutoff. Without a verified instant it can quote the full condition.",
+      "origin": "new"
+    },
+    {
+      "id": "fixture:netSales",
+      "label": "Net sales",
+      "subjects": [
+        "FinancialMetric"
+      ],
+      "valueType": "one draft-format money value per revision",
+      "wire": [
+        "value"
+      ],
+      "meaning": "Fixture net sales after returns and discounts, excluding sales tax, for the named reporting period.",
+      "decision": "A separately authorized reviewer compares the latest figure with the figure known on an earlier date.",
+      "origin": "test fixture; reuse draft money value"
+    },
+    {
+      "id": "fixture:reportingPeriod",
+      "label": "Reporting period",
+      "subjects": [
+        "FinancialMetric"
+      ],
+      "valueType": "one {start, endExclusive} pair of calendar dates",
+      "wire": [
+        "period"
+      ],
+      "meaning": "Business period measured by the figure, distinct from when UPBI recorded a revision.",
+      "decision": "The reviewer compares successive revisions for the same month.",
+      "origin": "test fixture"
+    },
+    {
+      "id": "fixture:targetCompanySize",
+      "label": "Target company size",
+      "subjects": [
+        "LegacyAudienceSize"
+      ],
+      "valueType": "original string or original {min,max,unit} object",
+      "wire": [
+        "value"
+      ],
+      "meaning": "Frozen legacy fixture payload, retired from the current view after the split.",
+      "decision": "An authorized client pinned to the fixture's older profile receives its original value and shape during the window.",
+      "origin": "synthetic predecessor; no published draft term"
+    },
+    {
+      "id": "fixture:targetEmployeeCount",
+      "label": "Target employee count",
+      "subjects": [
+        "AudienceSizeRange"
+      ],
+      "valueType": "inclusive integer range {min,max} in employees",
+      "wire": [
+        "value"
+      ],
+      "meaning": "Reviewed size range with an explicit employee unit.",
+      "decision": "A current test client can filter by workforce size.",
+      "origin": "test fixture successor"
+    },
+    {
+      "id": "fixture:targetLocationCount",
+      "label": "Target location count",
+      "subjects": [
+        "AudienceSizeRange"
+      ],
+      "valueType": "inclusive integer range {min,max} in operating locations",
+      "wire": [
+        "value"
+      ],
+      "meaning": "Reviewed size range with an explicit site, store or location unit.",
+      "decision": "A current test client can filter by footprint.",
+      "origin": "test fixture successor"
+    }
+  ]
+}

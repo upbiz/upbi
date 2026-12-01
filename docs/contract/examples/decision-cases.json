@@ -1,0 +1,260 @@
+{
+  "businessId": "b7K",
+  "profile": "order.context@1.0.0-rc.1",
+  "appliesTo": [
+    "Promotions",
+    "Support"
+  ],
+  "stages": {
+    "before": "Market Kitchen r81 revision 1, approved minimum 12.",
+    "after": "Market Kitchen r81 revision 2, approved minimum 10."
+  },
+  "eligibility": [
+    {
+      "id": "market-9",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": 9
+      },
+      "before": "ineligible",
+      "after": "ineligible"
+    },
+    {
+      "id": "market-10",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": 10
+      },
+      "before": "ineligible",
+      "after": "eligible"
+    },
+    {
+      "id": "market-11",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": 11
+      },
+      "before": "ineligible",
+      "after": "eligible"
+    },
+    {
+      "id": "market-12",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": 12
+      },
+      "before": "eligible",
+      "after": "eligible"
+    },
+    {
+      "id": "kiosk-10",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r62",
+        "guestCount": 10
+      },
+      "before": "ineligible",
+      "after": "ineligible"
+    },
+    {
+      "id": "kiosk-20",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r62",
+        "guestCount": 20
+      },
+      "before": "ineligible",
+      "after": "ineligible"
+    },
+    {
+      "id": "location-missing",
+      "order": {
+        "offeringId": "r32",
+        "locationId": null,
+        "guestCount": 10
+      },
+      "before": "unknown",
+      "after": "unknown"
+    },
+    {
+      "id": "unrecognized-location",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "absent-place",
+        "guestCount": 10
+      },
+      "before": "unknown",
+      "after": "unknown"
+    },
+    {
+      "id": "offering-missing",
+      "order": {
+        "offeringId": null,
+        "locationId": "r14",
+        "guestCount": 10
+      },
+      "before": "unknown",
+      "after": "unknown"
+    },
+    {
+      "id": "guest-count-missing",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": null
+      },
+      "before": "unknown",
+      "after": "unknown"
+    },
+    {
+      "id": "invalid-count",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": 0
+      },
+      "before": "unknown",
+      "after": "unknown"
+    },
+    {
+      "id": "fractional-count",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": 10.5
+      },
+      "before": "unknown",
+      "after": "unknown"
+    },
+    {
+      "id": "unavailable-rule",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": 10
+      },
+      "sampleRuleOverride": {
+        "omitPair": true
+      },
+      "before": "unknown",
+      "after": "unknown"
+    },
+    {
+      "id": "missing-minimum",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": 10
+      },
+      "sampleRuleOverride": {
+        "minimumGuests": []
+      },
+      "before": "unknown",
+      "after": "unknown"
+    },
+    {
+      "id": "conflicting-minima",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": 10
+      },
+      "sampleRuleOverride": {
+        "minimumGuests": [
+          10,
+          12
+        ]
+      },
+      "before": "unknown",
+      "after": "unknown"
+    },
+    {
+      "id": "equal-minima",
+      "order": {
+        "offeringId": "r32",
+        "locationId": "r14",
+        "guestCount": 10
+      },
+      "sampleRuleOverride": {
+        "minimumGuests": [
+          10,
+          10
+        ]
+      },
+      "before": "eligible",
+      "after": "eligible"
+    }
+  ],
+  "pickup": [
+    {
+      "stage": "after",
+      "businessId": "b7K",
+      "offeringId": "r32",
+      "locationId": "r14",
+      "guestCount": 10,
+      "pickupAt": "2026-12-02T13:59:59Z",
+      "use": "apply",
+      "entryId": "r93"
+    },
+    {
+      "stage": "after",
+      "businessId": "b7K",
+      "offeringId": "r32",
+      "locationId": "r14",
+      "guestCount": 10,
+      "pickupAt": "2026-12-02T14:00:00Z",
+      "use": "omit"
+    },
+    {
+      "stage": "after",
+      "businessId": "b7K",
+      "offeringId": "r32",
+      "locationId": "r14",
+      "guestCount": 10,
+      "pickupAt": null,
+      "use": "quote-condition-only",
+      "entryId": "r93"
+    },
+    {
+      "stage": "after",
+      "businessId": "b7K",
+      "offeringId": "r32",
+      "locationId": "r62",
+      "guestCount": 10,
+      "pickupAt": "2026-12-02T13:45:00Z",
+      "use": "omit"
+    },
+    {
+      "stage": "before",
+      "businessId": "b7K",
+      "offeringId": "r32",
+      "locationId": "r14",
+      "guestCount": 10,
+      "pickupAt": "2026-12-02T13:45:00Z",
+      "use": "omit"
+    },
+    {
+      "stage": "before",
+      "businessId": "b2J",
+      "offeringId": "r32",
+      "locationId": "r38",
+      "guestCount": 8,
+      "pickupAt": "2026-12-02T12:45:00Z",
+      "use": "apply",
+      "entryId": "r60"
+    },
+    {
+      "stage": "before",
+      "businessId": "b2J",
+      "offeringId": "r32",
+      "locationId": "r38",
+      "guestCount": 8,
+      "pickupAt": "2026-12-02T13:00:00Z",
+      "use": "omit"
+    }
+  ]
+}
