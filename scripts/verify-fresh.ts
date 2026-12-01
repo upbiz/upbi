@@ -83,6 +83,7 @@ async function main() {
       await new Promise((r) => setTimeout(r, 200));
     }
     assert.ok(ready, "Fresh app could not serve consent.");
+    command("tests/site-admin.ts");
     command("tests/walkthrough.ts");
     command("tests/milestone.ts");
     command("tests/website.ts");

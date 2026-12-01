@@ -1,0 +1,30 @@
+import { runJobs } from "@/server/jobs";
+import { invalid } from "@/server/common";
+import { json, problem } from "@/server/http";
+import { timingSafeEqual, createHash } from "node:crypto";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+const digest = (s: string) => createHash("sha256").update(s).digest();
+export async function GET(req: Request) {
+  try {
+    const key = process.env.CRON_SECRET;
+    if (
+      !key ||
+      !timingSafeEqual(
+        digest(req.headers.get("authorization") ?? ""),
+        digest("Bearer " + key),
+      )
+    )
+      throw invalid();
+    const end = Date.now() + 25000;
+    let reads = 0;
+    do {
+      const result = await runJobs();
+      reads += result.pages;
+      if (!result.pages) break;
+    } while (Date.now() < end);
+    return json({ processed: reads });
+  } catch (e) {
+    return problem(e);
+  }
+}

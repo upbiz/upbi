@@ -7,6 +7,14 @@ const config: NextConfig = {
       { source: "/review/onboarding.html", destination: "/", permanent: true },
     ];
   },
+  async rewrites() {
+    return [
+      { source: "/welcome", destination: "/site/index.html" },
+      { source: "/demo", destination: "/site/demo/index.html" },
+      { source: "/self-host", destination: "/site/self-host/index.html" },
+      { source: "/docs/self-host", destination: "/site/self-host/index.html" },
+    ];
+  },
   poweredByHeader: false,
   serverExternalPackages: ["pg"],
   outputFileTracingIncludes: { "/contract/*": ["./docs/contract/**/*"] },

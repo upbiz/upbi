@@ -14,14 +14,16 @@ import { evidence } from "../ingestion";
 import { activeGrants } from "../permissions";
 import { siteKey, compact, type Candidate, type WebsitePage } from "./extract";
 import { webUrl, readWebsitePage } from "./fetch";
+import { addModelObservations } from "./model";
+import { queueLinks } from "../scan-plan";
 import type { WebsiteBrain, WebRecord, WebPage, Finding } from "./types";
 
 export async function membership(db: Db, brain: string, actor: string) {
   const r = (
     await db.query(
-      `SELECT b.id,b.name,b.issuer,w.site_key,w.start_url,w.run_id,w.gap_deferred,w.started_at,m.role
+      `SELECT b.id,b.name,b.issuer,w.site_key,w.start_url,w.run_id,w.gap_deferred,w.started_at,w.scan_mode,m.role
     FROM website_brains w JOIN brains b ON b.id=w.brain JOIN website_members m ON m.brain=w.brain
-    WHERE w.brain=$1 AND m.actor=$2`,
+    WHERE w.brain=$1 AND m.actor=$2 AND NOT EXISTS(SELECT 1 FROM site_workspace_status st WHERE st.brain=w.brain AND st.suspended)`,
       [brain, actor],
     )
   ).rows[0];
@@ -34,7 +36,7 @@ export function ownerOnly(member: { role: string }) {
 export function valueData(kind: string, value: string, brain: string) {
   return kind === "Fact" ? { body: value, about: [brain] } : { name: value };
 }
-async function ensureRecord(
+export async function ensureRecord(
   db: Db,
   brain: string,
   key: string,
@@ -75,7 +77,7 @@ async function ensureRecord(
     );
   return rid;
 }
-async function queuePage(
+export async function queuePage(
   db: Db,
   brain: string,
   run: string,
@@ -83,11 +85,12 @@ async function queuePage(
   title: string,
   position: number,
   parent: string | null,
+  kind: "page" | "sitemap" = "page",
 ) {
   await db.query(
-    `INSERT INTO website_pages(brain,id,run_id,url,title,position,parent_id,status) VALUES($1,$2,$3,$4,$5,$6,$7,'queued')
+    `INSERT INTO website_pages(brain,id,run_id,url,title,position,parent_id,status,document_kind) VALUES($1,$2,$3,$4,$5,$6,$7,'queued',$8)
     ON CONFLICT(brain,url) DO UPDATE SET run_id=EXCLUDED.run_id,position=EXCLUDED.position,parent_id=EXCLUDED.parent_id,status='queued',lease=NULL,lease_until=NULL,error=NULL WHERE website_pages.run_id<>EXCLUDED.run_id`,
-    [brain, id(), run, url, title, position, parent],
+    [brain, id(), run, url, title, position, parent, kind],
   );
 }
 export async function startCompany(
@@ -251,6 +254,7 @@ export async function snapshot(
     role: m.role,
     claimed,
     run: m.run_id,
+    scanMode: m.scan_mode,
     deferred: owner && m.gap_deferred,
     pages,
     records,
@@ -280,6 +284,25 @@ export async function rescan(
     url = next;
   }
   if (!url) throw bad();
+  if (input && !m.site_key) {
+    ownerOnly(m);
+    const site = siteKey(url);
+    await lockBrain(db, m.issuer + "/" + site);
+    const other = await db.query(
+      "SELECT 1 FROM website_brains WHERE issuer=$1 AND site_key=$2 AND brain<>$3",
+      [m.issuer, site, brain],
+    );
+    if (other.rowCount)
+      throw new HttpError(
+        409,
+        "site_binding",
+        "This website already has a brain. Open it to continue.",
+      );
+    await db.query("UPDATE website_brains SET site_key=$2 WHERE brain=$1", [
+      brain,
+      site,
+    ]);
+  }
   const busy = await db.query(
     "SELECT 1 FROM website_pages WHERE brain=$1 AND run_id=$2 AND status IN ('queued','reading') LIMIT 1",
     [brain, m.run_id],
@@ -293,12 +316,12 @@ export async function rescan(
     throw new HttpError(429, "try_later", "Try another scan in a moment.");
   const run = id();
   await db.query(
-    "UPDATE website_brains SET run_id=$2,started_at=now(),start_url=coalesce(start_url,$3) WHERE brain=$1",
+    "UPDATE website_brains SET run_id=$2,model_calls=0,started_at=now(),start_url=coalesce(start_url,$3) WHERE brain=$1",
     [brain, run, url.href],
   );
   await queuePage(db, brain, run, url.href, url.hostname, 0, null);
 }
-async function observe(
+export async function observe(
   db: Db,
   brain: string,
   page: string,
@@ -344,23 +367,36 @@ export async function scanNext(
   const lease = await transaction(async (db) => {
     await lockBrain(db, brain);
     const m = await membership(db, brain, actor);
+    if (m.scan_mode === "assistant") return null;
     const row = (
       await db.query(
-        `SELECT * FROM website_pages WHERE brain=$1 AND run_id=$2 AND status IN ('queued','reading') ORDER BY position,id LIMIT 1`,
-        [brain, m.run_id],
+        `SELECT p.*,s.excerpt FROM website_pages p LEFT JOIN sources s ON s.brain=p.brain AND s.id=p.evidence_id AND s.active WHERE p.brain=$1 AND p.run_id=$2 AND (p.status IN ('queued','reading') OR ($3='upbi' AND p.status='read' AND NOT p.extracted)) ORDER BY p.position,p.id LIMIT 1`,
+        [brain, m.run_id, m.scan_mode],
       )
     ).rows[0];
-    if (!row || (row.status === "reading" && row.lease_until > new Date()))
-      return null;
+    if (!row || (row.lease && row.lease_until > new Date())) return null;
     const key = id();
     await db.query(
-      "UPDATE website_pages SET status='reading',lease=$3,lease_until=now()+interval '25 seconds' WHERE brain=$1 AND id=$2",
+      "UPDATE website_pages SET status=CASE WHEN status='read' THEN status ELSE 'reading' END,lease=$3,lease_until=now()+interval '45 seconds' WHERE brain=$1 AND id=$2",
       [brain, row.id, key],
     );
     return {
       page: row.id as string,
+      saved:
+        row.status === "read"
+          ? ((row.parsed_public ?? {
+              url: row.url,
+              title: row.title,
+              excerpt: row.excerpt ?? row.title,
+              candidates: [],
+              links: [],
+            }) as WebsitePage)
+          : null,
+      source: row.evidence_id as string | null,
+      kind: row.document_kind as "page" | "sitemap",
       url: row.url as string,
-      expand: row.position === 0,
+      root: m.start_url as string,
+      mode: m.scan_mode as string,
       home: row.position === 0 && row.url === m.start_url,
       run: m.run_id as string,
       key,
@@ -370,15 +406,17 @@ export async function scanNext(
   let page: WebsitePage | undefined,
     reason = "";
   try {
-    page = await read(lease.url, lease.home);
+    page = lease.saved ?? (await read(lease.url, lease.home, lease.kind));
+    if (lease.mode === "upbi" && lease.kind === "page")
+      page = await addModelObservations(brain, lease.run, page);
   } catch (e) {
     reason = e instanceof HttpError ? e.message : "Could not read this page.";
   }
   await transaction(async (db) => {
     await lockBrain(db, brain);
     const active = await db.query(
-      "SELECT 1 FROM website_pages WHERE brain=$1 AND id=$2 AND run_id=$3 AND lease=$4",
-      [brain, lease.page, lease.run, lease.key],
+      "SELECT 1 FROM website_pages WHERE brain=$1 AND id=$2 AND run_id=$3 AND lease=$4 AND EXISTS (SELECT 1 FROM website_brains w WHERE w.brain=$1 AND w.scan_mode=$5) AND NOT EXISTS (SELECT 1 FROM site_workspace_status st WHERE st.brain=$1 AND st.suspended)",
+      [brain, lease.page, lease.run, lease.key, lease.mode],
     );
     if (!active.rowCount) return;
     if (!page) {
@@ -388,30 +426,52 @@ export async function scanNext(
       );
       return;
     }
-    const src = await evidence(db, brain, page.title, page.excerpt);
-    await db.query(
-      "UPDATE website_pages SET status='read',evidence_id=$3,title=$4,error=NULL,lease=NULL,lease_until=NULL WHERE brain=$1 AND id=$2",
-      [brain, lease.page, src, page.title],
+    if (lease.saved && lease.source) {
+      for (const c of page.candidates)
+        await observe(db, brain, lease.page, lease.source, c);
+      await db.query(
+        "UPDATE website_pages SET extracted=true,observed_by=\x27UPBI\x27,lease=NULL,lease_until=NULL,parsed_public=NULL WHERE brain=$1 AND id=$2",
+        [brain, lease.page],
+      );
+      return;
+    }
+    await persistPage(
+      db,
+      brain,
+      lease,
+      page,
+      "UPBI",
+      lease.mode === "upbi" || lease.kind === "sitemap",
     );
-    for (const candidate of page.candidates) {
-      const source =
-        candidate.excerpt === page.excerpt
-          ? src
-          : await evidence(db, brain, page.title, candidate.excerpt);
-      await observe(db, brain, lease.page, source, candidate);
-    }
-    if (lease.expand) {
-      let i = 0;
-      for (const link of page.links)
-        await queuePage(
-          db,
-          brain,
-          lease.run,
-          link.url,
-          link.label,
-          ++i,
-          lease.page,
-        );
-    }
   });
+}
+export async function persistPage(
+  db: Db,
+  brain: string,
+  lease: { page: string; run: string; root: string },
+  page: WebsitePage,
+  observer: string,
+  extract: boolean,
+) {
+  const src = await evidence(db, brain, page.title, page.excerpt);
+  await db.query(
+    "UPDATE website_pages SET status='read',evidence_id=$3,title=$4,observed_by=$5,extracted=$6,parsed_public=$7,error=NULL,lease=NULL,lease_until=NULL WHERE brain=$1 AND id=$2",
+    [
+      brain,
+      lease.page,
+      src,
+      page.title,
+      observer,
+      extract,
+      extract ? null : page,
+    ],
+  );
+  for (const c of extract ? page.candidates : []) {
+    const proof =
+      c.excerpt === page.excerpt
+        ? src
+        : await evidence(db, brain, page.title, c.excerpt);
+    await observe(db, brain, lease.page, proof, c);
+  }
+  await queueLinks(db, brain, lease.run, lease.page, lease.root, page.links);
 }

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Self-host UPBI · Installation guide</title>
+    <meta
+      name="description"
+      content="Install the open-source UPBI company brain on PostgreSQL, configure email login, and enable optional ChatGPT sign-in."
+    />
+    <link rel="icon" type="image/svg+xml" href="/site/brand.svg" />
+    <link rel="stylesheet" href="/site/site.css" />
+    <script type="module" src="/site/site.js"></script>
+  </head>
+  <body data-page="self-host">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="wrap top-inner">
+        <a class="brand" href="/welcome" aria-label="UPBI home"
+          ><img src="/site/brand.svg" width="32" height="32" alt="" /><span
+            >UPBI</span
+          ></a
+        ><button
+          type="button"
+          class="nav-toggle"
+          aria-label="Open navigation"
+          aria-expanded="false"
+          aria-controls="site-nav"
+        >
+          <svg class="icon" aria-hidden="true" focusable="false">
+            <use href="/site/icons.svg#menu"></use>
+          </svg>
+        </button>
+        <nav aria-label="Main navigation" id="site-nav" class="main-nav">
+          <a href="/demo">Demo</a
+          ><a href="/self-host" aria-current="page">Self-host</a
+          ><a href="https://github.com/upbiz/upbi"
+            ><svg class="icon" aria-hidden="true" focusable="false">
+              <use href="/site/icons.svg#github"></use></svg
+            >GitHub</a
+          ><a class="button nav-signin" href="/sign-in">Sign in</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="wrap docs-main">
+      <div class="crumb">
+        <a href="/welcome">UPBI</a><span>/</span>Documentation
+      </div>
+      <div class="docs-layout">
+        <aside class="docs-nav" aria-label="On this page">
+          <span class="section-kicker">Self-host guide</span>
+          <nav>
+            <a href="#requirements">Requirements</a
+            ><a href="#local">Run locally</a
+            ><a href="#production">Production setup</a
+            ><a href="#sync">Cloud sync</a><a href="#chatgpt">ChatGPT sign-in</a
+            ><a href="#apps">App permissions</a>
+          </nav>
+          <a class="docs-source" href="https://github.com/upbiz/upbi"
+            ><svg class="icon" aria-hidden="true" focusable="false">
+              <use href="/site/icons.svg#github"></use></svg
+            >Source on GitHub</a
+          >
+        </aside>
+        <article class="docs-content">
+          <header>
+            <span class="eyeline"
+              ><svg class="icon" aria-hidden="true" focusable="false">
+                <use href="/site/icons.svg#terminal"></use></svg
+              >Developer guide</span
+            >
+            <h1>Self-host UPBI</h1>
+            <p class="article-lead">
+              Run a company brain on your own infrastructure. The Apache-2.0
+              application uses Next.js and one PostgreSQL database.
+            </p>
+          </header>
+          <section id="requirements">
+            <h2>Requirements</h2>
+            <dl class="requirements">
+              <div>
+                <dt>Runtime</dt>
+                <dd>Node.js 22.13 or later</dd>
+              </div>
+              <div>
+                <dt>Package manager</dt>
+                <dd>pnpm 10.7.1</dd>
+              </div>
+              <div>
+                <dt>Database</dt>
+                <dd>PostgreSQL 17 or 18</dd>
+              </div>
+            </dl>
+          </section>
+          <section id="local">
+            <h2>Run locally</h2>
+            <p>
+              The setup script creates a password-protected database on your
+              machine. On macOS and Linux, put <code>initdb</code> and
+              <code>pg_ctl</code> on your path or point <code>PG_BIN</code> at
+              their directory.
+            </p>
+            <div class="code-box">
+              <div class="code-top">
+                <span>Terminal</span
+                ><button type="button" data-copy aria-label="Copy Terminal">
+                  <svg class="icon" aria-hidden="true" focusable="false">
+                    <use href="/site/icons.svg#copy"></use></svg
+                  ><span>Copy</span>
+                </button>
+              </div>
+              <pre><code>git clone https://github.com/upbiz/upbi.git
+cd upbi
+pnpm install --frozen-lockfile
+pnpm demo:setup
+pnpm build
+pnpm start --port 4386</code></pre>
+              <span class="vhidden" data-copy-note role="status"></span>
+            </div>
+            <p>
+              Open <a href="http://127.0.0.1:4386/">127.0.0.1:4386</a>. Use the
+              sample Daybreak workspace to try an approval and revocation, or
+              sign in to start your own company brain.
+            </p>
+          </section>
+          <section id="production">
+            <h2>Production setup</h2>
+            <p>
+              Give the application a database and an HTTPS origin. Set the
+              following variables in your deployment environment or an untracked
+              <code>.env.local</code>. Substitute your own addresses and
+              credentials.
+            </p>
+            <div class="code-box">
+              <div class="code-top">
+                <span>Environment</span
+                ><button type="button" data-copy aria-label="Copy Environment">
+                  <svg class="icon" aria-hidden="true" focusable="false">
+                    <use href="/site/icons.svg#copy"></use></svg
+                  ><span>Copy</span>
+                </button>
+              </div>
+              <pre><code>UPBI_BASE_URL=https://brain.example.com
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/upbi
+BETTER_AUTH_SECRET=REPLACE_WITH_A_RANDOM_SECRET
+SMTP_URL=smtps://USER:PASSWORD@MAIL_HOST:465
+SMTP_FROM=UPBI &lt;accounts@example.com&gt;</code></pre>
+              <span class="vhidden" data-copy-note role="status"></span>
+            </div>
+            <p>
+              Use a random signing secret of at least 32 characters. The command
+              below generates one. Deliver sign-in links through your own SMTP
+              service and an authorized sender address.
+            </p>
+            <div class="code-box">
+              <div class="code-top">
+                <span>Generate a secret</span
+                ><button
+                  type="button"
+                  data-copy
+                  aria-label="Copy Generate a secret"
+                >
+                  <svg class="icon" aria-hidden="true" focusable="false">
+                    <use href="/site/icons.svg#copy"></use></svg
+                  ><span>Copy</span>
+                </button>
+              </div>
+              <pre><code>node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"</code></pre>
+              <span class="vhidden" data-copy-note role="status"></span>
+            </div>
+            <p>
+              Apply migrations before starting the new version. The production
+              listener binds to loopback. Put a TLS reverse proxy in front of it
+              for an externally reachable installation.
+            </p>
+            <div class="code-box">
+              <div class="code-top">
+                <span>Release commands</span
+                ><button
+                  type="button"
+                  data-copy
+                  aria-label="Copy Release commands"
+                >
+                  <svg class="icon" aria-hidden="true" focusable="false">
+                    <use href="/site/icons.svg#copy"></use></svg
+                  ><span>Copy</span>
+                </button>
+              </div>
+              <pre><code>pnpm db:migrate
+pnpm build
+pnpm start --port 4386</code></pre>
+              <span class="vhidden" data-copy-note role="status"></span>
+            </div>
+          </section>
+          <section id="sync">
+            <h2>Sync with UPBI Cloud</h2>
+            <p>
+              Link a self-hosted brain to its Cloud counterpart once. Sign in as
+              an owner on both installations and select the same company in each
+              workspace.
+            </p>
+            <ol class="sync-steps">
+              <li>
+                On Cloud, open the company’s
+                <strong>Settings → Sync</strong> and create a one-time pairing
+                code.
+              </li>
+              <li>
+                On the self-hosted deployment, set
+                <code>UPBI_CLOUD_URL</code> to the origin of the Cloud
+                installation and reload the application configuration.
+              </li>
+              <li>
+                Open <strong>Settings → Sync</strong> on the self-hosted
+                company, paste the code and confirm the workspace link.
+              </li>
+            </ol>
+            <p>
+              Approved company fields, records and Skills sync by default.
+              Owners can also include approved evidence and team memories.
+              Private memories and app grants stay on the installation where
+              they were created.
+            </p>
+          </section>
+          <section id="chatgpt">
+            <h2>Enable ChatGPT sign-in</h2>
+            <p>
+              <strong>Continue with ChatGPT</strong> is optional. OpenAI
+              currently grants website sign-in to selected commercial partners.
+              Apply for a client ID and register the exact callback for your own
+              installation.
+            </p>
+            <div class="code-box">
+              <div class="code-top">
+                <span>Example callback</span
+                ><button
+                  type="button"
+                  data-copy
+                  aria-label="Copy Example callback"
+                >
+                  <svg class="icon" aria-hidden="true" focusable="false">
+                    <use href="/site/icons.svg#copy"></use></svg
+                  ><span>Copy</span>
+                </button>
+              </div>
+              <pre><code>https://brain.example.com/api/auth/siwc/callback</code></pre>
+              <span class="vhidden" data-copy-note role="status"></span>
+            </div>
+            <p>
+              Configure the client ID and, when your registration requires one,
+              the confidential client secret. Restart the app and try signing in
+              from a fresh browser session.
+            </p>
+            <div class="code-box">
+              <div class="code-top">
+                <span>ChatGPT configuration</span
+                ><button
+                  type="button"
+                  data-copy
+                  aria-label="Copy ChatGPT configuration"
+                >
+                  <svg class="icon" aria-hidden="true" focusable="false">
+                    <use href="/site/icons.svg#copy"></use></svg
+                  ><span>Copy</span>
+                </button>
+              </div>
+              <pre><code>OPENAI_SIGNIN_CLIENT_ID=YOUR_APPROVED_CLIENT_ID
+# For a registered confidential client
+OPENAI_SIGNIN_CLIENT_SECRET=YOUR_CLIENT_SECRET</code></pre>
+              <span class="vhidden" data-copy-note role="status"></span>
+            </div>
+            <p>
+              UPBI uses the documented website flow and creates a local session.
+              Email sign-in works independently.
+              <a href="https://developers.openai.com/siwc/website"
+                >Website sign-in guide</a
+              >
+              ·
+              <a href="https://developers.openai.com/siwc/request-client-id"
+                >Request a client ID</a
+              >
+            </p>
+          </section>
+          <section id="apps">
+            <h2>Authorize an app</h2>
+            <p>
+              Signing in identifies the person using UPBI. To let an assistant
+              read company knowledge, review the app, workspace, records and
+              actions on the consent screen. Review or revoke existing access
+              under <strong>App grants</strong> at
+              <code>/consent/grants</code> on your installation.
+            </p>
+            <p>
+              An owner who signs in by email can still authorize an assistant.
+              Private notes and evidence follow the current grant when an app
+              reads the graph.
+            </p>
+            <div class="docs-links">
+              <a class="button alt" href="/demo"
+                ><svg class="icon" aria-hidden="true" focusable="false">
+                  <use href="/site/icons.svg#play"></use></svg
+                >Try the permissions demo</a
+              ><a
+                class="text-link"
+                href="https://github.com/upbiz/upbi/tree/main/docs/contract"
+                >Read the contract</a
+              >
+            </div>
+          </section>
+        </article>
+      </div>
+    </main>
+    <footer class="footer">
+      <div class="wrap foot-row">
+        <div class="foot-brand">
+          <a class="brand" href="/welcome" aria-label="UPBI home"
+            ><img src="/site/brand.svg" width="32" height="32" alt="" /><span
+              >UPBI</span
+            ></a
+          ><span>Universal Protocol for Business Intelligence</span>
+        </div>
+        <nav aria-label="Footer">
+          <a href="/demo">Demo</a><a href="/self-host">Self-host</a
+          ><a href="https://github.com/upbiz/upbi">GitHub</a
+          ><a href="https://github.com/upbiz/upbi/blob/main/LICENSE"
+            >Apache 2.0</a
+          >
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

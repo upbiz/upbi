@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { transaction, pool } from "../server/db";
 
 export async function migrate() {
@@ -35,7 +35,7 @@ export async function migrate() {
     }
   });
 }
-if (process.argv[1]?.endsWith("migrate.ts"))
+if (basename(process.argv[1] ?? "") === "migrate.ts")
   migrate()
     .catch((e) => {
       console.error(e.message);

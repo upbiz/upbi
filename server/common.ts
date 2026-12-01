@@ -63,6 +63,11 @@ export type Grant = {
 export type Brain = { id: string; issuer: string; name: string };
 export function localDemo(request: Request) {
   if (process.env.VERCEL === "1") {
+    if (
+      process.env.VERCEL_ENV === "production" &&
+      process.env.UPBI_REQUIRE_SIGNIN === "1"
+    )
+      throw unavailable();
     const host = request.headers.get("host");
     const stableHosts = (process.env.UPBI_PRIVATE_PILOT_HOSTS ?? "")
       .split(",")

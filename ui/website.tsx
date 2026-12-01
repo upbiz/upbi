@@ -88,7 +88,8 @@ export function WebsiteView({
     failed = b?.pages.filter((p) => p.status === "failed") ?? [];
   const id = b?.id,
     run = b?.run,
-    scanning = pending > 0;
+    scanning = pending > 0,
+    assistantMode = b?.scanMode === "assistant";
   const select = (id: string) => {
     setSelected(id);
     setPanel("record");
@@ -121,6 +122,10 @@ export function WebsiteView({
   }, []);
   useEffect(() => {
     if (!id || !scanning) return;
+    if (assistantMode) {
+      const timer = setInterval(() => void refresh(id), 5000);
+      return () => clearInterval(timer);
+    }
     const ctl = new AbortController();
     setScanError("");
     (async () => {
@@ -152,7 +157,7 @@ export function WebsiteView({
       }
     })();
     return () => ctl.abort();
-  }, [id, run, scanning, retry, refresh]);
+  }, [id, run, scanning, retry, refresh, assistantMode]);
   const act = async (route: string, body?: Record<string, unknown>) => {
     if (!id) return null;
     mutation.current++;
@@ -370,7 +375,9 @@ export function WebsiteView({
     : scanError
       ? "Scan interrupted"
       : scanning
-        ? "Scanning website"
+        ? assistantMode
+          ? "Awaiting assistant"
+          : "Scanning website"
         : failed.length
           ? failed.length === b.pages.length
             ? "Website unavailable"
@@ -403,7 +410,7 @@ export function WebsiteView({
         <CanvasHeading
           title="Knowledge graph"
           status={status}
-          working={scanning && !scanError}
+          working={scanning && !scanError && !assistantMode}
           detail={
             b
               ? b.records.length +
@@ -422,6 +429,16 @@ export function WebsiteView({
           theme={appearance.shade}
           label={(b?.name ?? "Example Daybreak Coffee") + " knowledge graph"}
         />
+        {b && (
+          <div className="workspace-shortcuts">
+            <a href={"/workspace/" + b.id}>Workspace settings</a>
+            {assistantMode && scanning && (
+              <a href={"/workspace/" + b.id + "#scan"}>
+                Continue with an assistant
+              </a>
+            )}
+          </div>
+        )}
         <NodeLegend
           items={
             [

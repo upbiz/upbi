@@ -1094,3 +1094,30 @@
     animation: none;
   }
 }
+.workspace-shortcuts {
+  position: absolute;
+  z-index: 3;
+  right: 20px;
+  top: 18px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.workspace-shortcuts a {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font: 500 13px/1.4 system-ui;
+  padding: 7px 10px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+@media (max-width: 740px) {
+  .workspace-shortcuts {
+    top: auto;
+    bottom: 82px;
+    right: 8px;
+    max-width: 190px;
+  }
+}

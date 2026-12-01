@@ -34,6 +34,7 @@ export type WebsiteBrain = {
   role: "owner" | "contributor";
   claimed: boolean;
   run: string;
+  scanMode: "assistant" | "shared" | "upbi";
   pages: WebPage[];
   records: WebRecord[];
   questionId: string;

@@ -1,5 +1,7 @@
-import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
+import { cookies, headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { currentUser } from "@/server/site-access";
+import { actorForUser } from "@/server/auth";
 import { transaction } from "@/server/db";
 import { hash, HttpError } from "@/server/common";
 import { workspace } from "@/server/workspace";
@@ -30,22 +32,39 @@ export default async function Home({
     actor = jar.get("upbi_actor")?.value;
   const id = q.company ?? jar.get("upbi_company")?.value,
     seed = jar.get("upbi_owner")?.value;
+  const user = await currentUser(await headers()),
+    principal = user ? actorForUser(user.id) : actor ? hash(actor) : null;
+  if (
+    q.fresh === "1" &&
+    process.env.UPBI_REQUIRE_SIGNIN === "1" &&
+    process.env.VERCEL_ENV === "production"
+  )
+    redirect("/demo");
   if (q.fresh === "1")
     return (
       <WebsiteView
         sampleConsent={<Examples juniper={q.business === "juniper"} />}
       />
     );
-  if (id && actor) {
+  if (
+    process.env.UPBI_REQUIRE_SIGNIN === "1" &&
+    !user &&
+    (q.company || q.new === "1")
+  )
+    redirect(
+      "/sign-in?returnTo=" +
+        encodeURIComponent(q.company ? "/?company=" + q.company : "/?new=1"),
+    );
+  if (id && principal && (user || process.env.UPBI_REQUIRE_SIGNIN !== "1")) {
     try {
-      const b = await transaction((db) => snapshot(db, id, hash(actor)), true);
+      const b = await transaction((db) => snapshot(db, id, principal), true);
       return <WebsiteView initial={b} openNew={q.new === "1"} />;
     } catch (e) {
       if (!(e instanceof HttpError) || e.status !== 404) throw e;
       if (q.company) notFound();
     }
   } else if (q.company) notFound();
-  if (seed && q.new !== "1") {
+  if (seed && q.new !== "1" && process.env.UPBI_REQUIRE_SIGNIN !== "1") {
     try {
       const data = await transaction(async (db) => {
         const brain = await owner(db, seed);
@@ -64,7 +83,9 @@ export default async function Home({
       if (!(e instanceof HttpError) || e.status !== 401) throw e;
     }
   }
-  return <WebsiteView openNew />;
+  if (q.new === "1") return <WebsiteView openNew />;
+  if (user) redirect("/workspace");
+  redirect("/welcome");
 }
 function Examples({ juniper }: { juniper: boolean }) {
   return (

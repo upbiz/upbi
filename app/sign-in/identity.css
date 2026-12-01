@@ -1,0 +1,193 @@
+.identity-page {
+  --id-bg: #f9f9f7;
+  --id-ink: #20221e;
+  --id-muted: #595c54;
+  --id-line: #d6d8d0;
+  --id-panel: #fff;
+  min-height: 100svh;
+  height: 100dvh;
+  overflow: auto;
+  width: 100%;
+  color: var(--id-ink);
+  background: var(--id-bg);
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  padding: clamp(20px, 5vw, 64px);
+  box-sizing: border-box;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.identity-page *,
+.identity-page *:before,
+.identity-page *:after {
+  box-sizing: border-box;
+}
+.identity-top {
+  max-width: 1160px;
+  margin: 0 auto;
+}
+.identity-brand {
+  font-size: 18px;
+  letter-spacing: -0.06em;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.identity-panel {
+  max-width: 418px;
+  margin: clamp(44px, 9vh, 105px) auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.identity-panel.id-wide {
+  max-width: 640px;
+}
+.identity-panel h1,
+.identity-panel h2,
+.identity-panel p {
+  margin: 0;
+}
+.identity-panel h1 {
+  font-size: clamp(30px, 5vw, 44px);
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+  color: var(--id-ink);
+  font-weight: 620;
+}
+.identity-panel h2,
+.identity-panel legend {
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  margin-bottom: 6px;
+}
+.identity-panel p,
+.id-muted {
+  color: var(--id-muted);
+}
+.identity-actions,
+.id-form,
+.id-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.identity-page .id-button {
+  font: inherit;
+  font-size: 15px;
+  min-height: 43px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 15px;
+  background: var(--id-panel);
+  color: var(--id-ink);
+  border: 1px solid var(--id-line);
+  border-radius: 7px;
+  cursor: pointer;
+  text-decoration: none;
+  line-height: 1.35;
+}
+.identity-page .id-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.identity-page .id-primary {
+  background: var(--id-ink);
+  color: var(--id-bg);
+  border-color: var(--id-ink);
+}
+.identity-page a:focus-visible,
+.identity-page button:focus-visible,
+.identity-page input:focus-visible,
+.identity-page select:focus-visible {
+  outline: 2px solid #288356;
+  outline-offset: 3px;
+}
+.identity-page input:not([type="checkbox"]),
+.identity-page select {
+  width: 100%;
+  font: inherit;
+  border: 1px solid var(--id-line);
+  min-height: 42px;
+  border-radius: 6px;
+  background: var(--id-panel);
+  padding: 8px 10px;
+  color: var(--id-ink);
+}
+.id-form label,
+.identity-panel fieldset label {
+  font-size: 15px;
+  color: var(--id-ink);
+}
+.identity-panel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.identity-panel fieldset label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.identity-panel input[type="checkbox"] {
+  accent-color: var(--id-ink);
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 3px 0 0;
+}
+.id-form,
+.id-divider {
+  border-top: 1px solid var(--id-line);
+  padding-top: 18px;
+}
+.id-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.id-row > * {
+  flex: 1;
+}
+.identity-footer {
+  font-size: 14px;
+  color: var(--id-muted);
+  align-self: flex-start;
+  text-underline-offset: 4px;
+}
+.identity-panel code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  user-select: all;
+  color: var(--id-ink);
+}
+.id-detail {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--id-muted);
+  word-break: break-word;
+}
+@media (prefers-color-scheme: dark) {
+  .identity-page {
+    --id-bg: #131413;
+    --id-ink: #efefeb;
+    --id-muted: #babbb6;
+    --id-line: #41423f;
+    --id-panel: #212221;
+    color-scheme: dark;
+  }
+}

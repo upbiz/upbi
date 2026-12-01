@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>UPBI · Open-source company knowledge</title>
+    <meta
+      name="description"
+      content="Build one company knowledge graph and share approved records with independent apps and AI assistants."
+    />
+    <link rel="icon" type="image/svg+xml" href="/site/brand.svg" />
+    <link rel="stylesheet" href="/site/site.css" />
+    <script type="module" src="/site/site.js"></script>
+  </head>
+  <body data-page="landing">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="wrap top-inner">
+        <a class="brand" href="/welcome" aria-label="UPBI home"
+          ><img src="/site/brand.svg" width="32" height="32" alt="" /><span
+            >UPBI</span
+          ></a
+        ><button
+          type="button"
+          class="nav-toggle"
+          aria-label="Open navigation"
+          aria-expanded="false"
+          aria-controls="site-nav"
+        >
+          <svg class="icon" aria-hidden="true" focusable="false">
+            <use href="/site/icons.svg#menu"></use>
+          </svg>
+        </button>
+        <nav aria-label="Main navigation" id="site-nav" class="main-nav">
+          <a href="/demo">Demo</a><a href="/self-host">Self-host</a
+          ><a href="https://github.com/upbiz/upbi"
+            ><svg class="icon" aria-hidden="true" focusable="false">
+              <use href="/site/icons.svg#github"></use></svg
+            >GitHub</a
+          ><a class="button nav-signin" href="/sign-in">Sign in</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="wrap hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <a
+            class="license-link"
+            href="https://github.com/upbiz/upbi/blob/main/LICENSE"
+            ><svg class="icon" aria-hidden="true" focusable="false">
+              <use href="/site/icons.svg#code"></use></svg
+            >Open source <span aria-hidden="true">/</span> Apache 2.0</a
+          >
+          <h1 id="hero-title">
+            A company brain <span>your apps can read.</span>
+          </h1>
+          <p class="hero-lead">
+            Keep business knowledge in one graph. Review the evidence, then give
+            each app or assistant access to the records it needs.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="/demo"
+              ><svg class="icon" aria-hidden="true" focusable="false">
+                <use href="/site/icons.svg#play"></use></svg
+              >Explore the demo</a
+            ><a class="button alt" href="/self-host"
+              ><svg class="icon" aria-hidden="true" focusable="false">
+                <use href="/site/icons.svg#terminal"></use></svg
+              >Self-host UPBI</a
+            >
+          </div>
+        </div>
+        <figure class="hero-figure">
+          <div class="graph-frame" data-graph="landing">
+            <div class="graph-bar">
+              <span class="graph-title"
+                ><svg class="icon" aria-hidden="true" focusable="false">
+                  <use href="/site/icons.svg#graph"></use></svg
+                >Daybreak Coffee</span
+              ><span class="graph-mode">Company graph</span>
+            </div>
+            <div class="graph-area" data-graph-canvas>
+              <noscript
+                >Daybreak Coffee offers Team Coffee Break at Market Kitchen. The
+                current approved minimum is 12 guests.</noscript
+              >
+            </div>
+            <div class="graph-inspector" aria-live="polite">
+              <span class="node-swatch" data-graph-swatch></span>
+              <div>
+                <span class="record-type" data-graph-kind>Offering</span
+                ><strong data-graph-title>Team Coffee Break</strong>
+              </div>
+              <span data-graph-detail>Daybreak’s catering offering</span>
+            </div>
+          </div>
+          <figcaption>
+            <span>Daybreak Coffee · Sample workspace</span
+            ><a href="/demo">Open demo</a>
+          </figcaption>
+        </figure>
+      </section>
+      <section class="proof-band" aria-labelledby="proof-title">
+        <div class="wrap proof-layout">
+          <div class="proof-heading">
+            <span class="section-kicker">Inside the contract</span>
+            <h2 id="proof-title">The same fact,<br />two app responses.</h2>
+            <p>
+              Daybreak approves a 10-guest minimum at Market Kitchen. Each app
+              reads the same rule through its own grant.
+            </p>
+          </div>
+          <div class="specimen" data-response>
+            <div class="specimen-head">
+              <strong>Team Coffee Break</strong
+              ><span>10 guests · 7:45 a.m.</span>
+            </div>
+            <div
+              class="tablist"
+              aria-label="Sample app response"
+              role="tablist"
+            >
+              <button
+                type="button"
+                id="support-tab"
+                role="tab"
+                aria-selected="true"
+                aria-controls="sample-response"
+                data-response-tab="support"
+              >
+                <svg class="icon" aria-hidden="true" focusable="false">
+                  <use href="/site/icons.svg#support"></use></svg
+                >Support
+              </button>
+              <button
+                type="button"
+                id="promotions-tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="sample-response"
+                data-response-tab="promotions"
+                tabindex="-1"
+              >
+                <svg class="icon" aria-hidden="true" focusable="false">
+                  <use href="/site/icons.svg#promotions"></use></svg
+                >Promotions
+              </button>
+            </div>
+            <div
+              class="response-body"
+              role="tabpanel"
+              id="sample-response"
+              aria-labelledby="support-tab"
+            >
+              <span class="answer-state"
+                ><svg class="icon" aria-hidden="true" focusable="false">
+                  <use href="/site/icons.svg#check"></use></svg
+                >Eligible</span
+              >
+              <p data-response-answer>
+                Yes. 10 guests meet the Market Kitchen minimum. For pickup
+                before 8 a.m. at Market Kitchen, use the Oak Street entrance.
+              </p>
+              <span class="response-scope" data-response-scope
+                >Grant includes the pickup instruction</span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="wrap knowledge-index" aria-labelledby="knowledge-title">
+        <div>
+          <span class="section-kicker">Company knowledge</span>
+          <h2 id="knowledge-title">What goes in a brain?</h2>
+        </div>
+        <dl>
+          <div>
+            <dt>Facts</dt>
+            <dd>
+              Offerings, locations, rules and other company records, linked to
+              their sources and review history.
+            </dd>
+          </div>
+          <div>
+            <dt>Memories</dt>
+            <dd>
+              Assistant notes with a visible audience. Keep one privately,
+              submit it for company review or save it to a delegated team
+              collection.
+            </dd>
+          </div>
+          <div>
+            <dt>Skills</dt>
+            <dd>
+              Versioned <code>SKILL.md</code> instructions for a recurring
+              process, with links to records the assistant has permission to
+              read.
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <section class="wrap hosting" aria-labelledby="hosting-title">
+        <div class="hosting-heading">
+          <span class="section-kicker">Deployment</span>
+          <h2 id="hosting-title">Choose where your brain lives.</h2>
+        </div>
+        <div class="deployment-options">
+          <article>
+            <span class="choice-icon"
+              ><svg class="icon" aria-hidden="true" focusable="false">
+                <use href="/site/icons.svg#database"></use></svg
+            ></span>
+            <h3>Self-hosted</h3>
+            <p>
+              Run the open-source application on your infrastructure with
+              Next.js and PostgreSQL.
+            </p>
+            <a class="text-link" href="/self-host"
+              >Read the installation guide</a
+            >
+          </article>
+          <article>
+            <span class="choice-icon"
+              ><svg class="icon" aria-hidden="true" focusable="false">
+                <use href="/site/icons.svg#cloud"></use></svg
+            ></span>
+            <h3>UPBI Cloud</h3>
+            <p>
+              Manage your company brain on Cloud. Owners with a self-hosted
+              workspace can link the two and sync approved knowledge.
+            </p>
+            <a class="text-link" href="/sign-in">Sign in to UPBI Cloud</a>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">
+      <div class="wrap foot-row">
+        <div class="foot-brand">
+          <a class="brand" href="/welcome" aria-label="UPBI home"
+            ><img src="/site/brand.svg" width="32" height="32" alt="" /><span
+              >UPBI</span
+            ></a
+          ><span>Universal Protocol for Business Intelligence</span>
+        </div>
+        <nav aria-label="Footer">
+          <a href="/demo">Demo</a><a href="/self-host">Self-host</a
+          ><a href="https://github.com/upbiz/upbi">GitHub</a
+          ><a href="https://github.com/upbiz/upbi/blob/main/LICENSE"
+            >Apache 2.0</a
+          >
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { pool } from "../server/db";
+import { pool, transaction } from "../server/db";
 import { hash, profileId } from "../server/common";
 import { scanNext } from "../server/website/store";
 import { verifyOwner } from "../server/website/review";
@@ -85,6 +85,13 @@ async function run() {
   );
   await c.call(root, undefined, 401);
   await a.call(root + "/grant", { recordIds: [brain], days: 14 }, 403);
+  assert.equal(created.scanMode, "assistant");
+  await transaction((db) =>
+    db.query(
+      "UPDATE website_brains SET scan_mode=\x27upbi\x27 WHERE brain=$1",
+      [brain],
+    ),
+  );
   let requests = 0;
   const fixture = async (raw: string, home: boolean) => {
     requests++;

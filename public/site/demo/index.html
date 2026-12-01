@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Daybreak demo · UPBI</title>
+    <meta
+      name="description"
+      content="Try a location-specific change, compare what two apps can read, and revoke a grant in a sample company brain."
+    />
+    <link rel="icon" type="image/svg+xml" href="/site/brand.svg" />
+    <link rel="stylesheet" href="/site/site.css" />
+    <script type="module" src="/site/site.js"></script>
+  </head>
+  <body data-page="demo">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="topbar">
+      <div class="wrap top-inner">
+        <a class="brand" href="/welcome" aria-label="UPBI home"
+          ><img src="/site/brand.svg" width="32" height="32" alt="" /><span
+            >UPBI</span
+          ></a
+        ><button
+          type="button"
+          class="nav-toggle"
+          aria-label="Open navigation"
+          aria-expanded="false"
+          aria-controls="site-nav"
+        >
+          <svg class="icon" aria-hidden="true" focusable="false">
+            <use href="/site/icons.svg#menu"></use>
+          </svg>
+        </button>
+        <nav aria-label="Main navigation" id="site-nav" class="main-nav">
+          <a href="/demo" aria-current="page">Demo</a
+          ><a href="/self-host">Self-host</a
+          ><a href="https://github.com/upbiz/upbi"
+            ><svg class="icon" aria-hidden="true" focusable="false">
+              <use href="/site/icons.svg#github"></use></svg
+            >GitHub</a
+          ><a class="button nav-signin" href="/sign-in">Sign in</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="wrap demo-main">
+      <div class="crumb">
+        <a href="/welcome">UPBI</a><span>/</span>Interactive demo
+      </div>
+      <div class="demo-intro">
+        <div>
+          <span class="eyeline">Sample workspace</span>
+          <h1>Daybreak Coffee</h1>
+          <p>
+            Review a location-specific change and see the same order through two
+            different app grants.
+          </p>
+        </div>
+        <button class="button alt small" type="button" id="reset-demo">
+          <svg class="icon" aria-hidden="true" focusable="false">
+            <use href="/site/icons.svg#reset"></use></svg
+          >Reset demo
+        </button>
+      </div>
+      <noscript
+        ><p class="notice">
+          Enable JavaScript to try the interactive approval and grant controls.
+        </p></noscript
+      >
+      <section aria-labelledby="review-title" class="review-grid">
+        <div class="graph-frame" data-graph="demo">
+          <div class="graph-bar">
+            <span class="graph-title"
+              ><svg class="icon" aria-hidden="true" focusable="false">
+                <use href="/site/icons.svg#graph"></use></svg
+              >Daybreak Coffee</span
+            ><span class="graph-mode">Company graph</span>
+          </div>
+          <div class="graph-area" data-graph-canvas>
+            <noscript
+              >Daybreak Coffee offers Team Coffee Break at Market Kitchen. The
+              current approved minimum is 12 guests.</noscript
+            >
+          </div>
+          <div class="graph-inspector" aria-live="polite">
+            <span class="node-swatch" data-graph-swatch></span>
+            <div>
+              <span class="record-type" data-graph-kind>Offering</span
+              ><strong data-graph-title>Team Coffee Break</strong>
+            </div>
+            <span data-graph-detail>Daybreak’s catering offering</span>
+          </div>
+        </div>
+        <article class="review-card">
+          <div class="panel-title">
+            <span class="panel-icon"
+              ><svg class="icon" aria-hidden="true" focusable="false">
+                <use href="/site/icons.svg#field"></use></svg
+            ></span>
+            <h2 id="review-title">Review change</h2>
+            <span class="review-state" data-review-state>Pending</span>
+          </div>
+          <h3>Minimum guests</h3>
+          <p class="record-path">
+            Team Coffee Break <span>/</span> Market Kitchen
+          </p>
+          <div class="diff">
+            <div>
+              <span>Current</span><strong data-current-value>12</strong>
+            </div>
+            <span class="diff-separator" aria-hidden="true">/</span>
+            <div>
+              <span data-next-label>Proposed</span
+              ><strong class="new-value">10</strong>
+            </div>
+          </div>
+          <dl class="detail-list">
+            <div>
+              <dt>Submitted by</dt>
+              <dd>Promotions</dd>
+            </div>
+            <div>
+              <dt>Evidence</dt>
+              <dd>
+                <button
+                  id="show-evidence"
+                  class="inline-button"
+                  aria-expanded="false"
+                  aria-controls="evidence"
+                >
+                  <svg class="icon" aria-hidden="true" focusable="false">
+                    <use href="/site/icons.svg#book"></use></svg
+                  >Kitchen order sheet
+                </button>
+              </dd>
+            </div>
+            <div>
+              <dt>Shared with</dt>
+              <dd data-share-list>Promotions, Support</dd>
+            </div>
+          </dl>
+          <div id="evidence" class="evidence" hidden>
+            <strong>Kitchen order sheet · Sample</strong>
+            <p>
+              Team Coffee Break orders at Market Kitchen have a minimum of 10
+              guests. Station Kiosk is excluded.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="button primary approve"
+            id="approve-change"
+          >
+            <svg class="icon" aria-hidden="true" focusable="false">
+              <use href="/site/icons.svg#check"></use></svg
+            >Approve change
+          </button>
+        </article>
+      </section>
+      <section aria-labelledby="order-title" class="order-section">
+        <div class="order-title">
+          <span class="section-kicker">App responses</span>
+          <h2 id="order-title">Try the same order.</h2>
+        </div>
+        <div class="order-controls">
+          <div class="order-service">
+            <span>Offering</span><strong>Team Coffee Break</strong
+            ><small>December 2, 2026</small>
+          </div>
+          <label
+            >Location<select id="order-location">
+              <option value="market">Market Kitchen</option>
+              <option value="kiosk">Station Kiosk</option>
+              <option value="">Unspecified</option>
+            </select></label
+          ><label
+            >Guests<input
+              id="order-guests"
+              type="number"
+              min="1"
+              step="1"
+              value="10"
+              inputmode="numeric" /></label
+          ><label
+            >Pickup time <span>(Chicago)</span
+            ><input type="time" id="order-time" value="07:45"
+          /></label>
+        </div>
+        <div class="app-grid">
+          <article class="app-card" data-client="promotions">
+            <div class="app-top">
+              <span class="app-icon"
+                ><svg class="icon" aria-hidden="true" focusable="false">
+                  <use href="/site/icons.svg#promotions"></use></svg
+              ></span>
+              <div>
+                <h3>Promotions</h3>
+                <span>Read and propose</span>
+              </div>
+              <span class="app-status" data-client-status>Ineligible</span>
+            </div>
+            <p class="client-answer" data-client-answer>
+              Exclude this order from the promotion.
+            </p>
+            <div class="grant-row">
+              <span data-client-extra>0 pickup entries</span
+              ><button class="inline-button" type="button" id="revoke-grant">
+                <svg class="icon" aria-hidden="true" focusable="false">
+                  <use href="/site/icons.svg#stop"></use></svg
+                >Revoke grant
+              </button>
+            </div>
+          </article>
+          <article class="app-card" data-client="support">
+            <div class="app-top">
+              <span class="app-icon"
+                ><svg class="icon" aria-hidden="true" focusable="false">
+                  <use href="/site/icons.svg#support"></use></svg
+              ></span>
+              <div>
+                <h3>Support</h3>
+                <span>Read only</span>
+              </div>
+              <span class="app-status" data-client-status>Ineligible</span>
+            </div>
+            <p class="client-answer" data-client-answer>
+              The minimum at Market Kitchen is 12 guests.
+            </p>
+            <p class="pickup-answer" data-client-pickup hidden></p>
+            <div class="grant-row">
+              <span data-client-extra>1 pickup entry</span>
+            </div>
+          </article>
+        </div>
+        <div class="refresh-row">
+          <p class="help-text" id="demo-status" role="status">
+            This browser demo simulates both app grants.
+          </p>
+          <button class="button alt small" type="button" id="refresh-clients">
+            <svg class="icon" aria-hidden="true" focusable="false">
+              <use href="/site/icons.svg#reset"></use></svg
+            >Refresh both apps
+          </button>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">
+      <div class="wrap foot-row">
+        <div class="foot-brand">
+          <a class="brand" href="/welcome" aria-label="UPBI home"
+            ><img src="/site/brand.svg" width="32" height="32" alt="" /><span
+              >UPBI</span
+            ></a
+          ><span>Universal Protocol for Business Intelligence</span>
+        </div>
+        <nav aria-label="Footer">
+          <a href="/demo">Demo</a><a href="/self-host">Self-host</a
+          ><a href="https://github.com/upbiz/upbi">GitHub</a
+          ><a href="https://github.com/upbiz/upbi/blob/main/LICENSE"
+            >Apache 2.0</a
+          >
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

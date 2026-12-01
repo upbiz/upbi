@@ -1,3 +1,4 @@
+import { load } from "cheerio/slim";
 import { lookup } from "node:dns/promises";
 import { isIP, type LookupFunction } from "node:net";
 import http from "node:http";
@@ -33,7 +34,9 @@ export function webUrl(raw: unknown): URL {
   )
     throw refused("Use the public domain of the business.");
   url.hash = "";
-  url.search = "";
+  for (const name of [...url.searchParams.keys()])
+    if (/^(utm_.+|fbclid|gclid|ref)$/i.test(name))
+      url.searchParams.delete(name);
   return url;
 }
 export function publicAddress(address: string) {
@@ -120,7 +123,7 @@ async function request(url: URL, signal: AbortSignal, limit: number) {
     req.once("error", reject);
   });
 }
-async function follow(
+export async function follow(
   url: URL,
   site: string,
   signal: AbortSignal,
@@ -141,10 +144,15 @@ async function follow(
   }
   throw refused("The website redirected too many times.");
 }
-export async function readWebsitePage(raw: string, home: boolean) {
+export async function readWebsitePage(
+  raw: string,
+  home: boolean,
+  kind: "page" | "sitemap" = "page",
+) {
   const url = webUrl(raw),
     site = siteKey(url),
     signal = AbortSignal.timeout(12500);
+  const sitemapUrls = new Set<string>();
   const policies = new Map<string, ReturnType<typeof robotsParser>>();
   async function checkRobots(page: URL) {
     let policy = policies.get(page.origin);
@@ -161,6 +169,7 @@ export async function readWebsitePage(raw: string, home: boolean) {
           "The website did not allow a scan. You can retry or enter a fact manually.",
         );
       policy = robotsParser(robots.href, res.status === 200 ? res.body : "");
+      if (home) for (const u of policy.getSitemaps()) sitemapUrls.add(u);
       policies.set(page.origin, policy);
     }
     if (policy.isAllowed(page.href, "UPBI") === false)
@@ -170,9 +179,34 @@ export async function readWebsitePage(raw: string, home: boolean) {
     const page = await follow(url, site, signal, 1_500_000, checkRobots);
     if (page.status < 200 || page.status >= 300)
       throw refused("The website returned HTTP " + page.status + ".");
+    if (kind === "sitemap") {
+      const $ = load(page.body, { xmlMode: true });
+      const index = $("sitemapindex").length > 0;
+      if (!index && !$("urlset").length)
+        throw refused("This address did not return a sitemap.");
+      const links = $(index ? "sitemap > loc" : "url > loc")
+        .map((_, el) => ({
+          url: $(el).text().trim(),
+          label: "Sitemap entry",
+          kind: index ? ("sitemap" as const) : ("page" as const),
+        }))
+        .get();
+      return {
+        url: page.url.href,
+        title: "Sitemap",
+        excerpt: "Public sitemap",
+        candidates: [],
+        links,
+      };
+    }
     if (!/^(text\/html|application\/xhtml\+xml)\b/i.test(page.type))
       throw refused("This address did not return an HTML page.");
-    return extractPage(page.body, page.url, home);
+    const found = extractPage(page.body, page.url, home);
+    if (home && !sitemapUrls.size)
+      sitemapUrls.add(new URL("/sitemap.xml", page.url).href);
+    for (const url of sitemapUrls)
+      found.links.push({ url, label: "Sitemap", kind: "sitemap" });
+    return found;
   } catch (e) {
     if (e instanceof HttpError) throw e;
     throw refused(

@@ -12,7 +12,7 @@ export type WebsitePage = {
   title: string;
   excerpt: string;
   candidates: Candidate[];
-  links: { url: string; label: string }[];
+  links: { url: string; label: string; kind?: "page" | "sitemap" }[];
 };
 export const compact = (s: unknown, max = 260) =>
   typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "";
@@ -176,12 +176,7 @@ export function extractPage(
   $("a[href]").each((_, el) => {
     const raw = $(el).attr("href") ?? "",
       label = compact($(el).text() || $(el).attr("aria-label"), 80);
-    if (
-      !label ||
-      raw.startsWith("#") ||
-      !/^([/.]|https?:|[\w-]+(?:\/|$))/i.test(raw)
-    )
-      return;
+    if (raw.startsWith("#") || !raw.trim()) return;
     let next: URL;
     try {
       next = new URL(raw, url);
@@ -190,18 +185,17 @@ export function extractPage(
     }
     if (
       !["http:", "https:"].includes(next.protocol) ||
-      siteKey(next) !== siteKey(url) ||
       next.username ||
       next.password ||
-      next.port ||
-      next.search
+      next.port
     )
       return;
     next.hash = "";
     if (
-      next.pathname === "/" ||
       next.href === url.href ||
-      /\.(?:pdf|jpe?g|png|zip|svg|webp|xml)$/i.test(next.pathname)
+      /\.(?:pdf|jpe?g|png|zip|svg|webp|xml|ico|gif|mp[34]|css|js|woff2?)$/i.test(
+        next.pathname,
+      )
     )
       return;
     const name = label + " " + next.pathname;
@@ -210,8 +204,12 @@ export function extractPage(
       /\b(locations?|visit|contact)\b/i,
       /\b(about|company|our story)\b/i,
     ].findIndex((re) => re.test(name));
-    if (rank >= 0 && !links.has(next.href))
-      links.set(next.href, { url: next.href, label, rank });
+    if (!links.has(next.href))
+      links.set(next.href, {
+        url: next.href,
+        label: label || next.pathname,
+        rank: rank < 0 ? 4 : rank,
+      });
     if (/^(?:contact(?: us)?|contact support|get in touch)$/i.test(label))
       add(
         "contact",
@@ -228,7 +226,6 @@ export function extractPage(
     candidates,
     links: [...links.values()]
       .sort((a, b) => a.rank - b.rank)
-      .slice(0, 3)
       .map(({ url, label }) => ({ url, label })),
   };
 }

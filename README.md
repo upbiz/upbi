@@ -1,51 +1,65 @@
-# UPBI · Universal Protocol for Business Intelligence
+# UPBI
 
-UPBI is an Apache-2.0 company knowledge service. A business reviews its records once and grants independent apps access through a versioned HTTP API. Milestone 1 runs as one Next.js application with PostgreSQL. Open the [local graph workspace](http://127.0.0.1:4386/) to start with a website or enter a company manually. The [Daybreak and Juniper examples](http://127.0.0.1:4386/?fresh=1) include two independent reference clients. Each client gets its own opaque 14-day grant. The local demo uses a session cookie for the owner, stores grant verifiers in PostgreSQL and scopes the browser's two client credentials to their respective demo adapters.
+**Universal Protocol for Business Intelligence** is an open-source company brain. A business reviews its knowledge once and chooses which records each app or assistant may use. UPBI runs as a TypeScript and Next.js application backed by PostgreSQL. You can run it on your own infrastructure, use UPBI Cloud, or pair a workspace on each. [Self-hosting guide](https://upbi.dev/self-host) · [Try the public demo](https://upbi.dev/demo) · [Apache 2.0 license](LICENSE)
 
-## Run locally
+## Get started locally
 
-Prerequisites are Node 22.13 or newer, pnpm and PostgreSQL 17 or 18. The local setup script detects standard Windows PostgreSQL installations. On macOS or Linux put `initdb` and `pg_ctl` on PATH or set `PG_BIN` to their directory.
+Install Node.js 22.13 or later, pnpm 10, and PostgreSQL 17 or 18. The local setup uses `initdb` and `pg_ctl`. On macOS or Linux, put them on your `PATH` or set `PG_BIN` to their directory. Standard Windows PostgreSQL installations are detected automatically.
 
 ```sh
+git clone https://github.com/upbiz/upbi.git
+cd upbi
 pnpm install --frozen-lockfile
 pnpm demo:setup
 pnpm build
 pnpm start --port 4386
 ```
 
-Local setup generates `.env.local` and initializes a dedicated password-protected cluster under `.local/database` on loopback port 55487. Subsequent runs reuse the database and verify migration checksums. For an existing PostgreSQL database use `.env.example` as a template, set `DATABASE_URL`, then run `pnpm db:migrate`. The demo consent entry point requires `UPBI_DEMO=1` and a matching local `UPBI_BASE_URL`. For a private Vercel preview, enable Vercel Authentication, provide the preview database connection and set `UPBI_PRIVATE_PREVIEW=1`. For a stable private pilot, require Vercel Authentication on all deployments, bind the same database to production, and set `UPBI_PRIVATE_PILOT_HOSTS` to the comma-separated approved production hostnames. The fixture consent flow checks the incoming hostname against the deployment’s hosts. Use an existing PostgreSQL database and `pnpm db:migrate` when deploying the API yourself.
+Open the [local welcome page](http://127.0.0.1:4386/welcome) or [public demo on localhost](http://127.0.0.1:4386/demo). The setup creates an isolated, password-protected PostgreSQL cluster under `.local/database`, listens on loopback port 55487, and writes `.env.local`. Running it again reuses the cluster and checks its migrations. To stop the app, press Ctrl+C. To stop the local database, run `pg_ctl stop -D .local/database` with the same PostgreSQL installation.
 
-## Start a company brain
+## Run your own workspace
 
-Choose **New company**, enter the business website and select **Scan website**. The company and website appear immediately. The graph adds records and source links as the reader finishes each page. Click a node or find it in **Index** to inspect its value and evidence. The reader honors robots.txt and reads the submitted HTML page and up to three relevant same-site links. Reloading the workspace resumes an unfinished scan.
+1. Choose your installation's public HTTPS origin and provision a PostgreSQL database. For a new checkout using an existing database, copy `.env.example` to `.env.local` or set the equivalent server environment. Set `DATABASE_URL`, `UPBI_BASE_URL`, `UPBI_DEMO=0`, and `UPBI_REQUIRE_SIGNIN=1`. If you started with the local demo, edit its existing `.env.local` to retain its database credentials.
+2. Set a persistent `BETTER_AUTH_SECRET` of at least 32 characters. Generate a random value with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Configure email links using `RESEND_API_KEY` and a verified `UPBI_MAIL_FROM`, or `SMTP_URL` and `SMTP_FROM`. Google, Microsoft, Slack, GitHub, and ChatGPT appear when their provider credentials are configured. [Configuration template](.env.example)
+3. Run the following commands from the checkout. Route your public HTTPS origin to the Next.js listener. Supervise `pnpm worker` in a second process from the same release, with the same environment and database, for unattended scanning and Cloud sync.
 
-**Contributors** shows the visitor’s permissions. The same website brings another contributor to the same brain within the deployment. Their private evidence is visible to them and the reviewing owner. Verify control of the domain with the TXT record in this drawer to confirm facts or issue grants. Manual entry creates a workspace owned by its creator. The pilot ties workspace membership to this browser’s HTTP-only cookie.
+```sh
+pnpm install --frozen-lockfile
+pnpm db:migrate
+pnpm build
+pnpm exec next start --hostname 0.0.0.0 --port 3000
+```
 
-In **Questions**, review a suggested customer contact, enter an answer, supply an excerpt from a text document, or leave the question open. A rescan can propose a different value. The approved revision stays in use until the owner reviews the new evidence.
+4. Visit `/workspace`, sign in, and select **New company**. Enter a website or use manual entry. Verify a website claim with the DNS TXT challenge in **Contributors**. An existing browser workspace can be attached to your account with **Link to my account**. Open a company's **Settings** to populate fields, review suggestions, manage Skills and memories, or pair it with Cloud. [Owner, assistant, and deployment guide](docs/assistant-and-sync.md)
 
-In **Apps**, **Connect a source** brings another website page into review. **Give an app access** issues a time-limited Support grant for explicitly selected, approved records. Read the actual app answer, share a clarified contact with Support and refresh to see it change. Revocation takes effect on the next request.
+To keep a self-hosted brain and its Cloud counterpart in sync, create a pairing code on Cloud, enter it in the matching self-hosted workspace, and run the worker. The owner on each side chooses additional evidence and team memories to share. [Pair the two workspaces](docs/assistant-and-sync.md#pair-a-self-hosted-workspace-with-cloud)
 
-## Review the same order
+### Enable Continue with ChatGPT
 
-1. Choose **Authorize both apps**. Both clients read Daybreak’s Team Coffee Break offering and its location rules. Promotions receives audience and approved copy. Support receives the pickup entry.
-2. Open **Apps**. The fixed order is **10 guests at Market Kitchen on December 2, 2026, at 07:45 Chicago time**. Both clients report ineligible at revision 1, minimum 12. Their cards display the count returned by the same linked-entry request.
-3. Open **Questions**, then **Kitchen order sheet** in the drawer. Inspect Promotions as submitter, the 12 → 10 change and the two recipient grants. Select **Approve change**. Both cards read revision 2 and report eligible. Support can now apply the Oak Street entrance instruction.
-4. Choose **Revoke Promotions**, then **Refresh both**. Promotions returns HTTP 401. Support still reads revision 2 and its pickup entry. Open `/?fresh=1` for another isolated walkthrough.
+Request an OpenAI website OAuth client for the installation's exact callback, such as `https://brain.example.com/api/auth/siwc/callback`. Set `OPENAI_SIGNIN_CLIENT_ID` and, for a client registered with `client_secret_basic`, `OPENAI_SIGNIN_CLIENT_SECRET`. Restart the app and visit `/sign-in`. OpenAI currently offers website client registration through a limited partner program. UPBI implements the documented web flow and issues its own session. [OpenAI website guide](https://developers.openai.com/siwc/website) · [Request a client ID](https://developers.openai.com/siwc/request-client-id)
 
-Graph and Index preserve selection. The index path is Operations → Catering → Order eligibility → Minimum guests. An owner can select the offering or the location to reach the same policy. The source, sharing metadata and history stay in the owner workspace.
+To use **ChatGPT or Claude as a connected assistant**, an owner can sign in to UPBI with any configured method. Register the assistant under `/consent/grants`, connect it to your HTTPS `/mcp` endpoint, and approve the selected workspace, permissions, records, and expiry. Enable `UPBI_MCP_WRITES=1` when you want assistants to submit updates for review. [Connect an assistant](docs/assistant-and-sync.md#connect-chatgpt-or-claude)
 
-## Reference clients
+## Explore the contract
 
-Run `pnpm demo:connect` for two separate credential files in the ignored `.local` directory. It prints one discovery command per client and creates a separate private walkthrough. Use the offering and location IDs returned by `--list`. On subsequent calls replace `--list` with `--offering <id> --location <id> --guests 10 --pickup-at 2026-12-02T13:45:00Z`. Add `--show-minimums` to inspect independently authorized numeric assertions.
+| Resource | What it covers |
+| --- | --- |
+| [Company catalog](docs/contract/company-catalog.json) | 401 field placements across 14 business areas. Each has a stable ID, meaning, type, applicability, source guidance and privacy default. Available at `GET /api/v1/catalog`. |
+| [Order profile](docs/contract/order-context.profile.json) and [field registry](docs/contract/registry.json) | The pinned 12-field profile for the two independent promotion and support clients. |
+| [HTTP API](docs/contract/openapi.json) and [examples](docs/contract/examples) | Scoped reads, eligibility, pickup instructions, review and sharing. Discovery starts at `GET /api/v1/discover`. |
+| [Evolution policy](docs/EVOLUTION.md) and [draft crosswalk](docs/contract/compatibility.md) | Compatibility of display labels, revisions, published meanings, and the older-client migration window. |
 
-With `UPBI_URL` and `UPBI_TOKEN` already set, `pnpm promotions` and `pnpm support` run the same standalone CLIs. Each implementation uses its own HTTP reader and rule interpreter. Neither imports application internals, fixture IDs or the other client.
+### Run the two reference clients
 
-The application publishes the [OpenAPI description](docs/contract/openapi.json), [field registry](docs/contract/registry.json), [profile](docs/contract/order-context.profile.json) and [examples](docs/contract/examples). In a running demo these files are available under `/contract/`. The app API starts at `GET /api/v1/discover`.
+Open the [local stateful owner walkthrough](http://127.0.0.1:4386/?fresh=1). Choose Daybreak and **Authorize both apps**. For the 10-person Team Coffee Break order at Market Kitchen, both clients initially see an inclusive minimum of 12. In **Questions**, inspect the kitchen order sheet, proposed value 10, and recipients. Approve the correction and refresh both clients. The order becomes eligible in both. Only Support receives the conditional pickup instruction. Revoke Promotions and refresh again. Support continues, and the revoked client receives HTTP 401. Juniper supplies the single-location check.
+
+For independent command-line clients, run `pnpm demo:connect` with the local server running. It creates separate private credentials in ignored `.local` files and prints a discovery command for each client. Run it with `--list` first, then provide the discovered `--offering` and `--location` IDs, `--guests 10`, and `--pickup-at 2026-12-02T13:45:00Z`. The clients also accept `UPBI_URL` and `UPBI_TOKEN` through their environments.
 
 ## Verification
 
 ```sh
 pnpm typecheck
+pnpm test:catalog
 pnpm test:clients
 pnpm test:walkthrough
 pnpm test:milestone
@@ -53,12 +67,6 @@ pnpm test:website
 pnpm test:fresh
 ```
 
-The walkthrough tests need the running HTTP server and its database. They create private test workspaces, start each CLI in its own process, check source and entry permissions, approve an actual proposal, exercise a stale proposal and revoke one grant. They compare private and absent participation while clients can read the same minimum. The kiosk’s explicit exclusion remains decisive. The run writes a credential-free proof to `.local/walkthrough-proof.json`.
+Run the HTTP walkthrough, milestone and website suites with the local demo server running. After `pnpm build`, `test:fresh` creates a separate database and production listener, runs migrations twice, executes the three HTTP suites, and removes its temporary database. These tests use labeled business documents, dated financial metrics, migration examples and deterministic website/DNS fixtures. The contracts, PostgreSQL, app grants, review decisions and independent clients run locally. [Milestone acceptance evidence](docs/design/milestone-01/acceptance.json) · [Daybreak evidence](docs/design/checkpoint-03/daybreak-proof.json)
 
-The order sheets, chamber worksheet, pickup guides and company knowledge are labeled demo fixtures. Juniper’s pickup fixture uses a fixed 07:00 cutoff in America/Chicago. Its boundary is covered by the client and live HTTP tests. Both businesses have an owner walkthrough. The approval screens use the same published records as the clients.
-
-After `pnpm build`, `pnpm test:fresh` creates an empty database on the local PostgreSQL cluster, applies migrations twice, starts a second production listener and runs the order, milestone and website-onboarding suites. The website suite uses deterministic HTML and DNS fixtures alongside real HTTP, grants, review decisions and PostgreSQL. It removes only its own temporary database. The local database role needs permission to create a database for this check. A normal deployment needs an existing database and migration privileges. [Local acceptance evidence](docs/design/milestone-01/acceptance.json) · [Approved Daybreak walkthrough](docs/design/checkpoint-03/daybreak-proof.json)
-
-In the Index, use **Add entry** to record a standalone exception with its source. Select **Share entry** to grant the approved entry to specific apps. On Daybreak’s Intended audience card, review the chamber suggestion and its recipient. On the eligibility card, **Edit card** changes the owner-facing name or collection while preserving the protocol identity.
-
-To stop the app press Ctrl+C in its terminal. A locally initialized database can be stopped with `pg_ctl stop -D .local/database` using the same PostgreSQL installation.
+The identity and assistant suites run with `pnpm test:identity` and `pnpm test:assistant` against a local PostgreSQL test setup. Connecting actual ChatGPT and Claude accounts or exercising OpenAI website sign-in also requires the corresponding host access and registrations. [Assistant and sync checks](docs/assistant-and-sync.md#verification)
