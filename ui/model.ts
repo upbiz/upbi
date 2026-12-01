@@ -47,7 +47,7 @@ export function graphModel(w: Workspace) {
   n(location.id, location.name, 354, 193, "place");
   n(market.id, presentation?.title ?? "Order eligibility", 346, 322, "rule");
   if (excluded) {
-    n(excluded.id, excluded.name, 208, 465, "company");
+    n(excluded.id, excluded.name, 208, 465, "place");
     edge(offer.id, excluded.id, "Excluded");
   }
   n(audience.id, "Audience", 522, 93, "attribute");
@@ -119,7 +119,7 @@ export function graphModel(w: Workspace) {
         [42, 390, "Operating locations"],
         [61, 466, "Excluded"],
       ],
-      "company",
+      "place",
     );
   if (evidence)
     leaves(

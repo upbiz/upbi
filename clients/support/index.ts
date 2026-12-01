@@ -178,9 +178,30 @@ export function support(
       ).length,
     };
   }
+  async function companyAnswer() {
+    const { business } = await read();
+    const related = await get(
+      "/api/v1/topics/customer-contact?profile=" + encodeURIComponent(version),
+    );
+    const contacts = related.items.filter(
+      (r: RecordView) =>
+        r.type === "KnowledgeEntry" &&
+        r.about?.includes(business.id) &&
+        typeof r.body === "string" &&
+        r.body.trim(),
+    );
+    return contacts.length === 1
+      ? { known: true, answer: contacts[0].body as string }
+      : {
+          known: false,
+          answer:
+            "I don’t have approved contact instructions for this company.",
+        };
+  }
   return {
     read,
     run,
+    companyAnswer,
     readMinimums: () =>
       get(
         "/api/v1/search?q=order%3AminimumGuests&profile=" +

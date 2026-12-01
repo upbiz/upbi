@@ -2,28 +2,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRightIcon,
-  ArrowTopRightIcon,
-  CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  Cross2Icon,
-  DesktopIcon,
   FileTextIcon,
   Link2Icon,
-  ListBulletIcon,
   MagnifyingGlassIcon,
-  MixerHorizontalIcon,
-  MoonIcon,
   ReloadIcon,
-  Share2Icon,
-  SunIcon,
 } from "@radix-ui/react-icons";
 import type { Workspace } from "@/server/workspace";
 import { Graph } from "./graph";
 import { OwnerEditor, type EditorMode } from "./owner-editor";
 import { graphModel } from "./model";
-type View = "Graph" | "Index" | "Apps";
+import {
+  Studio,
+  CanvasHeading,
+  Drawer,
+  NewCompany,
+  NodeLegend,
+  useAppearance,
+  type Panel,
+} from "./studio";
+
 type ClientResult = {
   status: number;
   eligibility?: string;
@@ -65,10 +65,18 @@ function testCount(
     return "Unknown";
   return count >= values[0] ? "Eligible" : "Ineligible";
 }
-export function BrainView({ initial }: { initial: Workspace }) {
+export function BrainView({
+  initial,
+  companies = [],
+}: {
+  initial: Workspace;
+  companies?: { id: string; name: string }[];
+}) {
   const [w, setW] = useState(initial),
-    m = useMemo(() => graphModel(w), [w]),
-    [view, setView] = useState<View>("Graph");
+    m = useMemo(() => graphModel(w), [w]);
+  const [panel, setPanel] = useState<Panel>("graph"),
+    [creating, setCreating] = useState(false);
+  const appearance = useAppearance();
   const [selected, setSelected] = useState(m.market.id),
     [place, setPlace] = useState(m.location.id),
     [results, setResults] = useState<Pair>({});
@@ -83,12 +91,9 @@ export function BrainView({ initial }: { initial: Workspace }) {
     timeZone: "America/Chicago",
   }).format(new Date(w.order.pickupAt));
   const [query, setQuery] = useState(""),
-    [searching, setSearching] = useState(false),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
-  const [expanded, setExpanded] = useState(false),
-    [theme, setTheme] = useState("System"),
-    [dark, setDark] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const search = useRef<HTMLInputElement>(null),
     epoch = useRef(0);
   const placeRow = w.context.locations.find((l) => l.id === place)!,
@@ -137,17 +142,6 @@ export function BrainView({ initial }: { initial: Workspace }) {
       epoch.current++;
     };
   }, [refresh, queryString]);
-  useEffect(() => {
-    const system = matchMedia("(prefers-color-scheme: dark)");
-    const update = () => {
-      const d = theme === "Dark" || (theme === "System" && system.matches);
-      setDark(d);
-      document.documentElement.dataset.mode = d ? "dark" : "light";
-    };
-    update();
-    system.addEventListener("change", update);
-    return () => system.removeEventListener("change", update);
-  }, [theme]);
   async function mutate(url: string, body?: unknown) {
     setBusy(true);
     setNotice("");
@@ -179,25 +173,14 @@ export function BrainView({ initial }: { initial: Workspace }) {
     if (match) setPlace(match.locationId);
     setSelected(k);
     setExpanded(false);
-    setSearching(false);
+    setPanel("record");
     setQuery("");
     setNotice("");
   }
   function find() {
-    search.current?.focus();
-    setSearching(true);
+    setPanel("index");
+    requestAnimationFrame(() => search.current?.focus());
   }
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        find();
-      }
-      if (e.key === "Escape") setSearching(false);
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
   const rows = m.nodes.filter((n) => n.label),
     chosen = rows.find((n) => n.id === selected);
   const selectionLabel =
@@ -205,9 +188,10 @@ export function BrainView({ initial }: { initial: Workspace }) {
       ? "Evidence"
       : (chosen?.label.replaceAll("\n", " ") ??
         (entry ? "Knowledge entry" : ruleTitle));
-  const setMode = (v: View) => {
-    setView(v);
-    setSearching(false);
+  const open = (p: Panel) => {
+    setPanel(p);
+    setNotice("");
+    setQuery("");
   };
   function revealRule() {
     select(rule?.id ?? m.market.id);
@@ -295,265 +279,159 @@ export function BrainView({ initial }: { initial: Workspace }) {
       </article>
     );
   };
-  return (
-    <main className="shell">
-      {editor && (
-        <OwnerEditor
-          mode={editor}
-          workspace={w}
-          ruleId={m.market.id}
-          offeringId={m.offer.id}
-          locationId={place}
-          entryId={selected}
-          title={ruleTitle}
-          collection={collection}
-          close={() => setEditor(null)}
-          saved={async (id) => {
-            const res = await fetch("/demo/workspace", { cache: "no-store" });
-            if (!res.ok) throw new Error("Refresh failed.");
-            setW(await res.json());
-            select(id);
-            await refresh();
-          }}
-        />
-      )}
-      <header className="top">
-        <a className="wordmark" href="/">
-          upbi.dev
-        </a>
-        <span className="divider" />
-        <strong className="business-name">{m.business.name}</strong>
-        <div className="searchbox">
-          <MagnifyingGlassIcon />
-          <input
-            ref={search}
-            aria-label="Search records"
-            placeholder="Search offerings, locations, apps, or records"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSearching(true);
-            }}
-            onFocus={() => setSearching(true)}
-          />
-        </div>
-        <nav className="tabs" aria-label="Workspace view">
-          {(["Graph", "Index", "Apps"] as View[]).map((v) => (
-            <button
-              key={v}
-              aria-pressed={view === v}
-              onClick={() => setMode(v)}
-            >
-              {v === "Graph" ? (
-                <Share2Icon />
-              ) : v === "Index" ? (
-                <ListBulletIcon />
-              ) : (
-                <MixerHorizontalIcon />
-              )}
-              {v}
-            </button>
-          ))}
-        </nav>
-        <a className="docs" href="/contract" target="_blank" rel="noreferrer">
-          Docs <ArrowTopRightIcon />
-        </a>
-        <button
-          className="theme"
-          title="Change appearance"
-          onClick={() =>
-            setTheme(
-              theme === "System"
-                ? "Dark"
-                : theme === "Dark"
-                  ? "Light"
-                  : "System",
-            )
-          }
-        >
-          {theme === "System" ? (
-            <DesktopIcon />
-          ) : theme === "Dark" ? (
-            <MoonIcon />
-          ) : (
-            <SunIcon />
-          )}
-          <span>{theme}</span>
-        </button>
-      </header>
-      {searching && (
-        <div className="search-pop">
-          <div className="pop-head">
-            Records
-            <button
-              aria-label="Close search"
-              onClick={() => setSearching(false)}
-            >
-              <Cross2Icon />
-            </button>
+  const openReview = (recordId: string) => select(recordId);
+  const reviewsList = w.reviews.filter((r) => r.status === "pending");
+  const drawer = panel !== "graph" && (
+    <Drawer
+      section={
+        panel === "index"
+          ? "Knowledge index"
+          : panel === "people"
+            ? "Contributors"
+            : panel === "questions"
+              ? "Open questions"
+              : panel === "apps"
+                ? "App access"
+                : "Record inspector"
+      }
+      onClose={() => open("graph")}
+    >
+      {panel === "index" && (
+        <div className="index-pane">
+          <div className="eyebrow">Company knowledge</div>
+          <div className="index-tools">
+            <h1>Index</h1>
+            <button onClick={() => setEditor("entry")}>Add entry</button>
           </div>
-          {rows
-            .filter((n) =>
-              n.label
-                .replaceAll("\n", " ")
-                .toLowerCase()
-                .includes(query.toLowerCase()),
-            )
-            .map((n) => (
-              <button
-                key={n.id}
-                onClick={() => {
-                  select(n.id);
-                  if (view === "Apps") setView("Graph");
-                }}
-              >
-                <i className={"dot " + n.kind} />
-                {n.label.replaceAll("\n", " ")}
-              </button>
-            ))}
-          {clientNames
-            .filter((n) => n.toLowerCase().includes(query.toLowerCase()))
-            .map((n) => (
-              <button key={n} onClick={() => setMode("Apps")}>
-                <Link2Icon />
-                {n}
-              </button>
-            ))}
-        </div>
-      )}
-      <div className="split">
-        <section className="workarea">
-          {view === "Graph" ? (
-            <Graph
-              nodes={m.nodes}
-              edges={m.edges}
-              selected={selected === rule?.id ? place : selected}
-              onSelect={select}
-              onFind={find}
-              theme={dark ? "dark" : "light"}
+          <div className="drawer-search">
+            <MagnifyingGlassIcon />
+            <input
+              ref={search}
+              aria-label="Search records"
+              placeholder="Find a record"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
             />
-          ) : view === "Index" ? (
-            <div className="index-pane">
-              <div className="eyebrow">Company knowledge</div>
-              <div className="index-tools">
-                <h1>Index</h1>
-                <button onClick={() => setEditor("entry")}>Add entry</button>
-              </div>
-              <div className="tree">
-                <h3>Operations</h3>
-                <div className="collection">
-                  <ChevronDownIcon /> Catering
-                </div>
-                {indexRow(m.offer.id, m.offer.name, 1)}
-                {collection === "Catering" && (
-                  <>
-                    {indexRow(m.market.id, ruleTitle, 2)}
-                    {indexRow(m.market.id, "Minimum guests", 3)}
-                  </>
-                )}
-                {indexRow(m.pickup.id, "Pickup instruction", 2)}
-                {w.entryDetails
-                  .filter((e) => e.id !== m.pickup.id)
-                  .map((e) => indexRow(e.id, e.body, 2))}
-                {collection !== "Catering" && (
-                  <>
-                    <div className="collection">
-                      <ChevronDownIcon />
-                      {collection}
-                    </div>
-                    {indexRow(m.market.id, ruleTitle, 1)}
-                    {indexRow(m.market.id, "Minimum guests", 3)}
-                  </>
-                )}
-                <div className="collection">
-                  <ChevronDownIcon /> Locations
-                </div>
-                {w.context.locations.map((l) => indexRow(l.id, l.name, 1))}
-                <h3>Marketing</h3>
-                <div className="collection">
-                  <ChevronDownIcon /> Offering brief
-                </div>
-                {indexRow(m.audience.id, "Intended audience", 1)}
-                {indexRow(m.copy.id, "Approved message", 1)}
-                {w.migrationReview.length > 0 && (
-                  <>
-                    <h3>Needs review</h3>
-                    {w.migrationReview.map((r) => (
-                      <p key={r.predecessor}>
-                        Target company size · {String(r.value)} · {r.reason} ·{" "}
-                        {r.source}
-                      </p>
-                    ))}
-                  </>
-                )}
-              </div>
+          </div>
+          {query ? (
+            <div>
+              {rows
+                .filter((r) =>
+                  r.label
+                    .replaceAll("\n", " ")
+                    .toLowerCase()
+                    .includes(query.toLowerCase()),
+                )
+                .map((r) => indexRow(r.id, r.label.replaceAll("\n", " ")))}
             </div>
           ) : (
-            <div className="apps-pane">
-              <div className="eyebrow">
-                <Link2Icon /> Connected apps
+            <div className="tree">
+              <h3>Operations</h3>
+              <div className="collection">
+                <ChevronDownIcon /> Catering
               </div>
-              <h1>Order responses</h1>
-              <div className="order-line">
-                <strong>{m.offer.name}</strong>
-                <span>{guests} guests</span>
+              {indexRow(m.offer.id, m.offer.name, 1)}
+              {collection === "Catering" && (
+                <>
+                  {indexRow(m.market.id, ruleTitle, 2)}
+                  {indexRow(m.market.id, "Minimum guests", 3)}
+                </>
+              )}
+              {indexRow(m.pickup.id, "Pickup instruction", 2)}
+              {w.entryDetails
+                .filter((e) => e.id !== m.pickup.id)
+                .map((e) => indexRow(e.id, e.body, 2))}
+              {collection !== "Catering" && (
+                <>
+                  <div className="collection">
+                    <ChevronDownIcon />
+                    {collection}
+                  </div>
+                  {indexRow(m.market.id, ruleTitle, 1)}
+                  {indexRow(m.market.id, "Minimum guests", 3)}
+                </>
+              )}
+              <div className="collection">
+                <ChevronDownIcon /> Locations
               </div>
-              <div className="order-loc">
-                <select
-                  aria-label="Order location"
-                  value={place}
-                  onChange={(e) => select(e.target.value)}
-                >
-                  {w.context.locations.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
+              {w.context.locations.map((l) => indexRow(l.id, l.name, 1))}
+              <h3>Marketing</h3>
+              <div className="collection">
+                <ChevronDownIcon /> Offering brief
+              </div>
+              {indexRow(m.audience.id, "Intended audience", 1)}
+              {indexRow(m.copy.id, "Approved message", 1)}
+              {w.migrationReview.length > 0 && (
+                <>
+                  <h3>Needs review</h3>
+                  {w.migrationReview.map((r) => (
+                    <p key={r.predecessor}>
+                      Target company size · {String(r.value)} · {r.reason} ·{" "}
+                      {r.source}
+                    </p>
                   ))}
-                </select>
-                <span>2 Dec · {localTime} Chicago</span>
-              </div>
-              <div className="response-toolbar">
-                <h2>Client reads</h2>
-                <button onClick={() => void refresh()}>
-                  <ReloadIcon /> Refresh both
-                </button>
-              </div>
-              <div className="client-grid">{clientNames.map(clientResult)}</div>
+                </>
+              )}
             </div>
           )}
-          {view !== "Apps" && (
-            <button className="proof-strip" onClick={() => setMode("Apps")}>
-              <span className="proof-title">{guests}-person order</span>
-              {clientNames.map((n) => (
-                <span key={n}>
-                  {n}
-                  <b className={results[n]?.eligibility ?? ""}>
-                    {verdict(
-                      results[n],
-                      w.grants.find((g) => g.appName === n)?.state ===
-                        "expired",
-                    )}
-                  </b>
-                </span>
-              ))}
-              <ArrowRightIcon />
-            </button>
-          )}
-          <div className="canvas-footer">
-            <span>
-              <CalendarIcon /> 2 December 2026
-            </span>
-            <span>
-              {view === "Graph"
-                ? "Knowledge graph"
-                : view === "Index"
-                  ? "Knowledge index"
-                  : "Published API"}{" "}
-              <i className="status-dot" />
-            </span>
+        </div>
+      )}
+      {panel === "apps" && (
+        <div className="apps-pane">
+          <div className="eyebrow">
+            <Link2Icon /> Connected apps
           </div>
-        </section>
-        <aside className="drawer">
+          <h1>Order responses</h1>
+          <div className="order-line">
+            <strong>{m.offer.name}</strong>
+            <span>{guests} guests</span>
+          </div>
+          <div className="order-loc">
+            <select
+              aria-label="Order location"
+              value={place}
+              onChange={(e) => {
+                select(e.target.value);
+                setPanel("apps");
+              }}
+            >
+              {w.context.locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+            <span>2 Dec · {localTime} Chicago</span>
+          </div>
+          <div className="response-toolbar">
+            <h2>Client reads</h2>
+            <button onClick={() => void refresh()}>
+              <ReloadIcon /> Refresh both
+            </button>
+          </div>
+          <div className="client-grid">{clientNames.map(clientResult)}</div>
+          <div className="sheet-actions">
+            <button
+              className="outline-button"
+              onClick={() => setEditor("entry")}
+            >
+              <Link2Icon />
+              Connect a source
+            </button>
+            <button
+              className="studio-primary"
+              onClick={() => {
+                setSelected(m.pickup.id);
+                setEditor("sharing");
+              }}
+            >
+              Give an app access
+            </button>
+          </div>
+        </div>
+      )}
+      {panel === "record" && (
+        <>
           <div className="drawer-content">
             <h1>
               {onRule
@@ -668,7 +546,7 @@ export function BrainView({ initial }: { initial: Workspace }) {
                       ))}
                   </dl>
                 </section>
-                {view === "Index" && rule?.id === m.market.id && (
+                {rule?.id === m.market.id && (
                   <button onClick={() => setEditor("card")}>Edit card</button>
                 )}
                 {review?.status === "approved" && (
@@ -846,7 +724,7 @@ export function BrainView({ initial }: { initial: Workspace }) {
                     ? "Proposal rejected"
                     : "Approved record"}
                 </span>
-                <button className="primary" onClick={() => setMode("Apps")}>
+                <button className="primary" onClick={() => open("apps")}>
                   View client reads
                 </button>
               </>
@@ -856,8 +734,152 @@ export function BrainView({ initial }: { initial: Workspace }) {
               </button>
             )}
           </footer>
-        </aside>
+        </>
+      )}
+      {panel === "people" && (
+        <>
+          <div className="drawer-kicker">Company access</div>
+          <h2>Contributors</h2>
+          <div className="role-card">
+            <CheckIcon />
+            <div>
+              <b>Workspace owner</b>
+              <p>Approve changes and authorize apps.</p>
+            </div>
+          </div>
+          <section className="sheet-section">
+            <h3>Submitted changes</h3>
+            {w.reviews.map((r) => (
+              <button
+                className="sheet-row"
+                key={r.id}
+                onClick={() => openReview(r.recordId)}
+              >
+                <FileTextIcon />
+                <span>
+                  {r.submittedBy.label}
+                  <small>
+                    {r.evidence.label} · {r.status}
+                  </small>
+                </span>
+                <ChevronRightIcon />
+              </button>
+            ))}
+          </section>
+        </>
+      )}
+      {panel === "questions" && (
+        <>
+          <div className="drawer-kicker">Order eligibility</div>
+          <h2>Open questions</h2>
+          <p className="question-line">
+            Can {guests} people order {m.offer.name} at {placeRow.name}?
+          </p>
+          <button className="outline-button" onClick={revealRule}>
+            Inspect order rule <ArrowRightIcon />
+          </button>
+          <section className="sheet-section">
+            <h3>
+              Pending changes <span>{reviewsList.length}</span>
+            </h3>
+            {reviewsList.map((r) => (
+              <button
+                className="sheet-row"
+                key={r.id}
+                onClick={() => openReview(r.recordId)}
+              >
+                <FileTextIcon />
+                {r.evidence.label}
+                <ChevronRightIcon />
+              </button>
+            ))}
+          </section>
+          <button className="text-button" onClick={() => setEditor("entry")}>
+            Add an exception
+          </button>
+        </>
+      )}
+    </Drawer>
+  );
+  return (
+    <Studio
+      name={m.business.name}
+      companies={companies}
+      role="Owner"
+      panel={panel}
+      onPanel={open}
+      onFind={find}
+      onNew={() => setCreating(true)}
+      appearance={appearance}
+      drawer={drawer}
+      overlay={
+        creating ? (
+          <NewCompany onClose={() => setCreating(false)} />
+        ) : editor ? (
+          <OwnerEditor
+            mode={editor}
+            workspace={w}
+            ruleId={m.market.id}
+            offeringId={m.offer.id}
+            locationId={place}
+            entryId={selected}
+            title={ruleTitle}
+            collection={collection}
+            close={() => setEditor(null)}
+            saved={async (id) => {
+              const res = await fetch("/demo/workspace", { cache: "no-store" });
+              if (!res.ok) throw new Error("Refresh failed.");
+              setW(await res.json());
+              select(id);
+              await refresh();
+            }}
+          />
+        ) : null
+      }
+    >
+      <div className="map-region">
+        <CanvasHeading
+          title="Knowledge graph"
+          status="Example brain"
+          detail={
+            rows.length +
+            " records · " +
+            w.grants.filter((g) => g.active).length +
+            " connected apps"
+          }
+        />
+        <Graph
+          nodes={m.nodes}
+          edges={m.edges}
+          selected={selected}
+          onSelect={select}
+          onFind={find}
+          theme={appearance.shade}
+          label={m.business.name + " knowledge graph"}
+        />
+        <NodeLegend
+          items={[
+            ["Company", "company"],
+            ["Offering", "offer"],
+            ["Location", "place"],
+            ["Rule", "rule"],
+            ["Evidence", "evidence"],
+          ]}
+        />
+        <button className="scan-strip order-strip" onClick={() => open("apps")}>
+          <span>{guests}-person order</span>
+          <b>
+            {results.Support
+              ? verdict(
+                  results.Support,
+                  w.grants.find((g) => g.appName === "Support")?.state ===
+                    "expired",
+                )
+              : "Reading…"}
+          </b>
+          <ArrowRightIcon />
+        </button>
       </div>
-    </main>
+    </Studio>
   );
 }

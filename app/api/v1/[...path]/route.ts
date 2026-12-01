@@ -298,6 +298,10 @@ async function handle(req: NextRequest, { params }: Route) {
       const knowledge = await readKnowledge(db, brain),
         view = project(knowledge, grant);
       if (endpoint === "context") return json(view.context);
+      if (endpoint === "topics/customer-contact") {
+        const topic = await db.query("SELECT id FROM website_records WHERE brain=$1 AND natural_key='contact'", [brain.id]);
+        return json({items:view.context.entries.filter(entry=>entry.id===topic.rows[0]?.id && entry.about.includes(brain.id))});
+      }
       if (endpoint === "search") {
         if (!q.get("q")?.trim()) throw bad();
         return json({ items: searchRecords(view.byId, q.get("q")!) });

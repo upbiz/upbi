@@ -14,6 +14,7 @@
     "promotions": "tsx clients/promotions/cli.ts",
     "support": "tsx clients/support/cli.ts",
     "legacy:size": "tsx clients/legacy-size/cli.ts",
+    "test:website": "tsx --env-file-if-exists=.env.local tests/website.ts",
     "test:milestone": "tsx --env-file-if-exists=.env.local tests/milestone.ts",
     "test:fresh": "tsx --env-file-if-exists=.env.local scripts/verify-fresh.ts",
     "test:clients": "tsx --test tests/clients.test.ts tests/host-binding.test.ts",
@@ -21,18 +22,21 @@
   },
   "dependencies": {
     "@radix-ui/react-icons": "^1.3.2",
+    "cheerio": "^1.2.0",
     "cytoscape": "^3.33.1",
+    "ipaddr.js": "^2.5.0",
     "next": "^16.0.0",
     "pg": "^8.16.3",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "robots-parser": "^3.1.2"
   },
   "devDependencies": {
-    "prettier": "^3.6.2",
     "@types/node": "^22.13.0",
     "@types/pg": "^8.15.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "prettier": "^3.6.2",
     "tsx": "^4.20.0",
     "typescript": "~5.9.3"
   },

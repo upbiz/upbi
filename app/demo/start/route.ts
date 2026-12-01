@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
       maxAge: 14 * 86400,
       secure: origin.startsWith("https:"),
     };
+    res.cookies.set("upbi_company", "", { ...opts, path: "/", maxAge: 0 });
     res.cookies.set("upbi_owner", ctx.ownerToken, { ...opts, path: "/" });
     for (const [name, g] of Object.entries(ctx.connected))
       res.cookies.set("upbi_" + name, g.token, {

@@ -5,6 +5,7 @@ async function main() {
   const { values } = parseArgs({
     options: {
       list: { type: "boolean" },
+      "company-contact": { type: "boolean" },
       "show-minimums": { type: "boolean" },
       offering: { type: "string" },
       location: { type: "string" },
@@ -17,6 +18,10 @@ async function main() {
       "Set UPBI_URL and UPBI_TOKEN to the issuer and this client’s bearer.",
     );
   const client = support(process.env.UPBI_URL, process.env.UPBI_TOKEN);
+  if (values["company-contact"]) {
+    console.log(JSON.stringify(await client.companyAnswer(), null, 2));
+    return;
+  }
   if (values.list) {
     const v = await client.read();
     console.log(

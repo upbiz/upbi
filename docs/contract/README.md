@@ -4,6 +4,12 @@
 
 The owner follows **Operations → Catering → Order eligibility → Minimum guests** or selects **Team Coffee Break → Market Kitchen** in the graph. Starting at Market Kitchen and choosing the offering reaches the same policy. Switching graph and index retains its record ID. The compact drawer shows the threshold, the effect on a 10-person order, the evidence and the two recipients. Audience, approved messaging and pickup remain separately selectable. [Approved desktop design](../design/checkpoint-01/daybreak-desktop-compact-drawer.png)
 
+## Company contact lookup
+
+An authorized Support client can ask how to contact a company through `GET /api/v1/topics/customer-contact?profile=order.context@1.0.0-rc.1`. The response uses the existing `KnowledgeEntry` shape and the same record and source-release checks as direct and linked reads. One visible entry linked to the discovered company supplies its verbatim answer. An empty `items` array covers an absent, pending or unshared contact. The caller cannot distinguish those cases. Before a contact is shared the endpoint returns `{"items":[]}`. An example after explicit approval and sharing is `{"items":[{"id":"example-contact","type":"KnowledgeEntry","revision":1,"about":["example-company"],"body":"For catering, use the company’s events inquiry form."}]}`.
+
+The topic lookup adds an HTTP operation. Existing order-profile payloads retain their pinned shape. The independent reference command is `pnpm support --company-contact` with the issuer and the client’s bearer in its environment.
+
 ## Proposed fields
 
 | Owner-facing label | Published field ID | Meaning and value | What a client decides |

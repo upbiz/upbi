@@ -229,6 +229,15 @@
         }
       }
     },
+    "/topics/customer-contact": {
+      "get": {
+        "operationId": "readCustomerContactTopic",
+        "summary": "Discover the approved customer contact entry for the grant's company",
+        "description": "Only entries visible to this grant and linked to its Organization can appear. An empty items array also covers missing, pending or unshared information. One item supplies the verbatim answer.",
+        "parameters": [{"in": "query", "name": "profile", "required": true, "schema": {"type": "string", "enum": ["order.context@1.0.0-rc.1"]}}],
+        "responses": {"200": {"description": "Visible company contact entries", "content": {"application/json": {"schema": {"type":"object", "required":["items"], "properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/KnowledgeEntry"}}}, "additionalProperties":false}}}}, "401":{"description":"Invalid, expired or revoked grant"}, "406":{"description":"Profile unavailable"}}
+      }
+    },
     "/records/{recordId}/related": {
       "get": {
         "operationId": "relatedRecords",

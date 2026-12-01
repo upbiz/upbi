@@ -50,7 +50,7 @@ async function main() {
           )
           .then((x) => x.rows);
       migrations = await list();
-      assert.ok(migrations.length >= 3);
+      assert.ok(migrations.length >= 4);
       assert.equal(
         (await db.query("SELECT count(*) AS n FROM brains")).rows[0].n,
         "0",
@@ -85,6 +85,7 @@ async function main() {
     assert.ok(ready, "Fresh app could not serve consent.");
     command("tests/walkthrough.ts");
     command("tests/milestone.ts");
+    command("tests/website.ts");
     await mkdir(".local", { recursive: true });
     const report = {
       runAt: new Date().toISOString(),
@@ -105,7 +106,7 @@ async function main() {
       JSON.stringify(report, null, 2) + "\n",
     );
     console.log(
-      "PASS Fresh PostgreSQL database, idempotent migrations and both production suites.",
+      "PASS Fresh PostgreSQL database, idempotent migrations and all three production suites.",
     );
   } finally {
     if (app && app.exitCode === null) {
