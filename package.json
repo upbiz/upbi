@@ -16,7 +16,7 @@
     "legacy:size": "tsx clients/legacy-size/cli.ts",
     "test:milestone": "tsx --env-file-if-exists=.env.local tests/milestone.ts",
     "test:fresh": "tsx --env-file-if-exists=.env.local scripts/verify-fresh.ts",
-    "test:clients": "tsx --test tests/clients.test.ts",
+    "test:clients": "tsx --test tests/clients.test.ts tests/host-binding.test.ts",
     "test:walkthrough": "tsx --env-file-if-exists=.env.local tests/walkthrough.ts"
   },
   "dependencies": {

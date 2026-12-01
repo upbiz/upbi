@@ -13,7 +13,7 @@ pnpm build
 pnpm start --port 4386
 ```
 
-Local setup generates `.env.local` and initializes a dedicated password-protected cluster under `.local/database` on loopback port 55487. Subsequent runs reuse the database and verify migration checksums. For an existing PostgreSQL database use `.env.example` as a template, set `DATABASE_URL`, then run `pnpm db:migrate`. The demo consent entry point requires `UPBI_DEMO=1` and a matching local `UPBI_BASE_URL`. For a private Vercel preview, enable Vercel Authentication, provide the preview database connection and set `UPBI_PRIVATE_PREVIEW=1`. The fixture consent flow binds to the current protected deployment hostname. Use an existing PostgreSQL database and `pnpm db:migrate` when deploying the API yourself.
+Local setup generates `.env.local` and initializes a dedicated password-protected cluster under `.local/database` on loopback port 55487. Subsequent runs reuse the database and verify migration checksums. For an existing PostgreSQL database use `.env.example` as a template, set `DATABASE_URL`, then run `pnpm db:migrate`. The demo consent entry point requires `UPBI_DEMO=1` and a matching local `UPBI_BASE_URL`. For a private Vercel preview, enable Vercel Authentication, provide the preview database connection and set `UPBI_PRIVATE_PREVIEW=1`. For a stable private pilot, require Vercel Authentication on all deployments, bind the same database to production, and set `UPBI_PRIVATE_PILOT_HOSTS` to the comma-separated approved production hostnames. The fixture consent flow checks the incoming hostname against the deployment’s hosts. Use an existing PostgreSQL database and `pnpm db:migrate` when deploying the API yourself.
 
 ## Review the same order
 

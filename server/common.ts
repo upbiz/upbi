@@ -64,13 +64,21 @@ export type Brain = { id: string; issuer: string; name: string };
 export function localDemo(request: Request) {
   if (process.env.VERCEL === "1") {
     const host = request.headers.get("host");
-    const allowed = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL];
-    if (
-      process.env.UPBI_PRIVATE_PREVIEW !== "1" ||
-      process.env.VERCEL_ENV !== "preview" ||
-      !host ||
-      !allowed.includes(host)
-    )
+    const stableHosts = (process.env.UPBI_PRIVATE_PILOT_HOSTS ?? "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const preview =
+      process.env.VERCEL_ENV === "preview" &&
+      process.env.UPBI_PRIVATE_PREVIEW === "1";
+    const pilot =
+      process.env.VERCEL_ENV === "production" && stableHosts.length > 0;
+    const allowed = [
+      process.env.VERCEL_URL,
+      process.env.VERCEL_BRANCH_URL,
+      ...(pilot ? stableHosts : []),
+    ];
+    if ((!preview && !pilot) || !host || !allowed.includes(host))
       throw unavailable();
     return "https://" + host;
   }
