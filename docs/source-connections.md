@@ -28,4 +28,8 @@ An owner can import the first 50 companies and first 50 deals on demand. Only th
 
 **Import segment and draft ICP** reads only companies in the selected HubSpot segment, up to 500 members. The import creates or updates a separate ideal customer profile (ICP) candidate for that segment, cites its source, and links the observed member companies. Owners can find it under **Marketing and sales → Ideal customer profiles** in the Knowledge index. Reimporting a segment keeps its record ID and proposes changes for review. An approved ICP value stays in use until the owner approves a revision. A company that leaves the segment loses that membership link. Its existing knowledge record stays in the brain.
 
+### MCP
+
+After the HubSpot connection has segment access, an owner can grant an assistant **Read HubSpot company segments and submit their companies and ICP drafts for review** (`source:hubspot-segments`) for that brain. Call `list_hubspot_company_segments` with a `query` to find the segment ID. Call `import_hubspot_company_segment` with that `segmentId` and a stable `requestId` to submit findings. The tool uses the same import and review process as the picker. It requires `UPBI_MCP_WRITES=1`. A separate `brain:read` grant still controls access to the resulting approved ICP.
+
 [HubSpot OAuth setup](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/oauth/working-with-oauth)

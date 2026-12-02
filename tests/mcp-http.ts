@@ -25,7 +25,8 @@ import {
   registerAssistant,
   revokeConsent,
 } from "../server/auth/consent";
-import { ensureRecord, startCompany } from "../server/website/store";
+import { ensureRecord, snapshot, startCompany } from "../server/website/store";
+import { beginConnection, finishConnection } from "../server/connections/oauth";
 import { reviewItem } from "../server/items";
 
 // The network listener dispatches to UPBI's real Next route handlers. The fixture
@@ -112,6 +113,8 @@ async function main() {
       BETTER_AUTH_SECRET: randomBytes(40).toString("base64url"),
       RESEND_API_KEY: "mail-fixture",
       UPBI_MCP_WRITES: "1",
+      HUBSPOT_CLIENT_ID: "hubspot-mcp-fixture",
+      HUBSPOT_CLIENT_SECRET: "hubspot-mcp-fixture-secret",
     });
     globalThis.fetch = async (input, init) => {
       const parsed = new URL(
@@ -121,6 +124,40 @@ async function main() {
         const message = JSON.parse(String(init?.body));
         delivered = message.text.split("\n\n")[1];
         return Response.json({ id: "fixture" });
+      }
+      if (parsed.origin === "https://api.hubapi.com") {
+        const segment = {
+          listId: "9",
+          name: "UPBI Test - Chambers",
+          objectTypeId: "0-2",
+        };
+        if (parsed.pathname === "/oauth/2026-03/token")
+          return Response.json({
+            access_token: "hubspot-mcp-token",
+            refresh_token: "hubspot-mcp-refresh",
+            expires_in: 3600,
+            hub_id: 123,
+          });
+        assert.equal(
+          new Headers(init?.headers).get("Authorization"),
+          "Bearer hubspot-mcp-token",
+        );
+        if (parsed.pathname === "/crm/lists/2026-09/search")
+          return Response.json({ lists: [segment] });
+        if (parsed.pathname === "/crm/lists/2026-09/9")
+          return Response.json({ list: segment });
+        if (parsed.pathname === "/crm/lists/2026-09/9/memberships")
+          return Response.json({ results: [{ recordId: "14" }] });
+        if (parsed.pathname === "/crm/objects/2026-03/companies/batch/read") {
+          assert.deepEqual(JSON.parse(String(init?.body)).inputs, [
+            { id: "14" },
+          ]);
+          return Response.json({
+            status: "COMPLETE",
+            results: [{ id: "14", properties: { name: "Fixture chamber" } }],
+          });
+        }
+        throw new Error("Unexpected HubSpot fixture request");
       }
       if (parsed.hostname !== "127.0.0.1")
         throw new Error("The MCP test uses loopback endpoints only.");
@@ -361,6 +398,87 @@ async function main() {
       [selected],
     );
     assert.ok(!JSON.stringify(records).includes("Unshared approval detail"));
+    const url = new URL(
+      await transaction((db) =>
+        beginConnection(db, brain, actor, "hubspot", true),
+      ),
+    );
+    assert.equal(
+      (
+        await finishConnection(
+          "hubspot",
+          actor,
+          url.searchParams.get("state")!,
+          "hubspot-code",
+        )
+      ).connected,
+      true,
+    );
+    const scoped = await grant(
+      first.client_id,
+      ["source:hubspot-segments"],
+      [],
+    );
+    const listTool = "list_hubspot_company_segments",
+      importTool = "import_hubspot_company_segment";
+    assert.ok(
+      !(await reader.client.listTools()).tools.some(
+        (item) => item.name === importTool,
+      ),
+    );
+    assert.equal(
+      (
+        await reader.client.callTool({
+          name: listTool,
+          arguments: { query: "Chambers" },
+        })
+      ).isError,
+      true,
+    );
+    assert.equal(
+      (
+        await reader.client.callTool({
+          name: importTool,
+          arguments: { segmentId: "9", requestId: randomUUID() },
+        })
+      ).isError,
+      true,
+    );
+    const found = await call(scoped.client, listTool, { query: "Chambers" });
+    assert.deepEqual(found.segments, [
+      { id: "9", name: "UPBI Test - Chambers" },
+    ]);
+    const importArgs = {
+      segmentId: found.segments[0].id,
+      requestId: randomUUID(),
+    };
+    const seeded = await call(scoped.client, importTool, importArgs);
+    assert.deepEqual(seeded, {
+      checked: 1,
+      pending: 2,
+      segment: "UPBI Test - Chambers",
+    });
+    assert.deepEqual(await call(scoped.client, importTool, importArgs), seeded);
+    const brainState = await transaction(
+      (db) => snapshot(db, brain, actor),
+      true,
+    );
+    const icps = brainState.records.filter((item) => item.kind === "ICP");
+    assert.equal(icps.length, 1);
+    assert.match(icps[0].value, /1 company observed/);
+    assert.equal(icps[0].approved, false);
+    assert.ok(
+      brainState.sourceRelationships?.some((row) => row.from === icps[0].id),
+    );
+    assert.ok(
+      !(await grantOptions(actor))
+        .find((option) => option.id === brain)
+        ?.records.some((item) => item.id === icps[0].id),
+    );
+    await revokeConsent(owner.user.id, scoped.id);
+    console.log(
+      "PASS a scoped MCP client creates one pending ICP from a HubSpot segment, preserves retry idempotency, and requires explicit source access.",
+    );
     assert.equal(
       (
         await author.client.callTool({

@@ -1,5 +1,5 @@
 import { digest, HttpError, id } from "../common";
-import { lockBrain, transaction } from "../db";
+import { lockBrain, transaction, type Db } from "../db";
 import { evidence } from "../ingestion";
 import { requireOwner } from "../site-access";
 import { ensureRecord } from "../website/store";
@@ -13,6 +13,18 @@ import {
 } from "./providers";
 
 export async function importSource(
+  brain: string,
+  actor: string,
+  provider: Provider,
+  files: string[],
+  segmentId?: string,
+) {
+  return transaction(
+    await prepareSourceImport(brain, actor, provider, files, segmentId),
+  );
+}
+
+export async function prepareSourceImport(
   brain: string,
   actor: string,
   provider: Provider,
@@ -37,7 +49,7 @@ export async function importSource(
     provider === "drive"
       ? external
       : `${tokens.account ?? generation}:${external}`;
-  return transaction(async (db) => {
+  return async (db: Db) => {
     await lockBrain(db, brain);
     await requireOwner(db, brain, actor);
     const active = await db.query(
@@ -191,5 +203,5 @@ export async function importSource(
       checked: segment?.companies.length ?? items.length,
       ...(segment ? { segment: segment.name } : {}),
     };
-  });
+  };
 }

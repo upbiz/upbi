@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { type Db, transaction, lockBrain } from "./db";
 import { bad, forbidden, invalid, unavailable, HttpError } from "./common";
 import { needs, readItems, saveItem, type Access } from "./items";
@@ -6,6 +7,9 @@ import { scanStatus, nextAssistantPage, submitPage } from "./scan-plan";
 import { rescan } from "./website/store";
 import { webUrl } from "./website/fetch";
 import { once } from "./receipts";
+import { prepareSourceImport } from "./connections/import";
+import { connectionToken } from "./connections/oauth";
+import { hubspotId, hubspotSegments } from "./connections/providers";
 
 const str = { type: "string" },
   strs = { type: "array", items: str };
@@ -123,6 +127,20 @@ export const toolDefinitions = [
     true,
   ),
   tool(
+    "list_hubspot_company_segments",
+    "source:hubspot-segments",
+    "Find company segments in this brain's connected HubSpot account. Returns segment IDs and names. The owner must authorize segment access in Source connections first.",
+    { query: str },
+  ),
+  tool(
+    "import_hubspot_company_segment",
+    "source:hubspot-segments",
+    "Import only the companies in one selected HubSpot segment and create or update its sourced ICP draft. The owner must review the resulting findings before apps can use them.",
+    { segmentId: str },
+    ["segmentId"],
+    true,
+  ),
+  tool(
     "save_memory",
     "memory:write",
     "Save a private memory, submit company knowledge for review, or write to an explicitly delegated team collection.",
@@ -191,6 +209,54 @@ export async function invoke(g: Access, name: string, args: any = {}) {
   const def = enabledTools(g).find((t) => t.name === name);
   if (!def) throw forbidden();
   const p = { brain: g.brain, actor: g.actor, grant: g };
+  if (name === "list_hubspot_company_segments") {
+    const input = z
+      .strictObject({ query: z.string().trim().max(120).optional() })
+      .safeParse(args);
+    if (!input.success) throw bad();
+    const { tokens } = await transaction(async (db) => {
+      await live(db, g);
+      return connectionToken(db, g.brain, g.actor, "hubspot");
+    });
+    const segments = await hubspotSegments(
+      tokens.access,
+      input.data.query ?? "",
+    );
+    await transaction((db) => live(db, g));
+    return segments;
+  }
+  if (name === "import_hubspot_company_segment") {
+    const input = z
+      .strictObject({
+        segmentId: hubspotId,
+        requestId: z.string().min(8).max(128),
+      })
+      .safeParse(args);
+    if (!input.success) throw bad();
+    const { segmentId, requestId } = input.data;
+    // Recheck the grant in the transaction that stages findings and records the retry receipt.
+    await transaction((db) => live(db, g));
+    const apply = await prepareSourceImport(
+      g.brain,
+      g.actor,
+      "hubspot",
+      [],
+      segmentId,
+    );
+    return transaction(async (db) => {
+      await live(db, g);
+      await lockBrain(db, g.brain);
+      return once(
+        db,
+        g.brain,
+        g.id,
+        "assistant:" + name,
+        requestId,
+        { segmentId },
+        () => apply(db),
+      );
+    });
+  }
   return transaction(async (db) => {
     await live(db, g);
     needs(p, def.scope);
