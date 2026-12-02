@@ -1,4 +1,3 @@
-.source-settings .settings-back,
 .source-info,
 .source-actions,
 .source-footer {
@@ -39,9 +38,46 @@
 .source-info h2 {
   font-size: 1rem;
 }
-.source-back {
-  width: fit-content;
+.sources-breadcrumb,
+.source-tabs {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.sources-breadcrumb {
+  gap: 8px;
   margin-bottom: 12px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.sources-breadcrumb a {
+  color: var(--ink);
+}
+.source-tabs {
+  margin: 20px 0 22px;
+  border-bottom: 1px solid var(--line);
+}
+.source-tabs a {
+  border-bottom: 2px solid transparent;
+  padding: 8px 2px 10px;
+  text-decoration: none;
+  color: var(--muted);
+}
+.source-tabs a[aria-current] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 650;
+}
+.source-tab-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 14px;
+}
+.source-website {
+  max-width: 660px;
+}
+.source-website #schedule {
+  scroll-margin-top: 24px;
 }
 .source-management {
   position: relative;

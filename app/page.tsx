@@ -26,6 +26,7 @@ export default async function Home({
     fresh?: string;
     business?: string;
     record?: string;
+    panel?: string;
   }>;
 }) {
   const q = await searchParams,
@@ -63,7 +64,16 @@ export default async function Home({
         <WebsiteView
           initial={b}
           openNew={q.new === "1"}
-          initialRecord={b.records.find((record) => record.id === q.record)?.id}
+          initialRecord={
+            [...b.records, ...b.pages].find(({ id }) => id === q.record)?.id
+          }
+          initialPanel={
+            q.panel === "sources"
+              ? "source"
+              : q.panel === "apps"
+                ? "apps"
+                : "graph"
+          }
         />
       );
     } catch (e) {

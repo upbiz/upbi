@@ -32,7 +32,7 @@ const navigation = [
   { id: "source", label: "Sources", icon: Link2Icon },
   { id: "people", label: "Contributors", icon: PersonIcon },
   { id: "questions", label: "Questions", icon: QuestionMarkCircledIcon },
-  { id: "apps", label: "Apps", icon: Component1Icon },
+  { id: "apps", label: "Apps & assistants", icon: Component1Icon },
 ] as const;
 export function useAppearance() {
   const [mode, set] = useState("System"),

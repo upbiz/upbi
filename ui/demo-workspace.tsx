@@ -151,7 +151,7 @@ export function DemoWorkspace({
       </div>
     );
   } else if (business && panel === "apps") {
-    section = "Apps";
+    section = "Apps & assistants";
     content = (
       <DemoAssistant
         business={business}

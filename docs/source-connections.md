@@ -4,9 +4,9 @@ A **source connection** authorizes a provider account for a brain. An **import**
 
 ## Website scans
 
-Open **Sources** from a company graph. Use **Scan site** to start at the saved website and follow in-scope links, or **Scan a page** to read one URL on that site. The **Connections** link opens the app import settings.
+Open **Sources** from a company graph. Use **Scan site** to start at the saved website and follow in-scope links, or **Scan a page** to read one URL on that site. The drawer also shows the next scheduled scan, recent findings, and connected data sources.
 
-On the same panel, **Schedule** lets the owner set a daily, weekly, or monthly scan for the site or a specific page. It uses UPBI crawl and extraction and the same worker, UTC cadence, and scan credits as manual scans. Each target has its own schedule with the next run and last result. Switching to assistant or shared scan mode pauses these schedules.
+Open **Manage sources → Website** to set a daily, weekly, or monthly schedule for the site or a specific page. These runs use UPBI crawl and extraction with the same worker, UTC cadence, and scan credits as manual scans. Each target has its own schedule with the next run and last result. Switching to assistant or shared scan mode pauses these schedules.
 
 **Website findings** lists records awaiting review and marks conflicts with confirmed values. Open a finding to see the confirmed value, the new suggestion, and its source excerpt. Approve the change to update the confirmed value, or keep the current value.
 
@@ -20,7 +20,7 @@ Each schedule shows its next run and last result. You can pause, resume, or remo
 
 In a claimed company brain, open **Source connections** as the owner. Connect the account, import, and open a finding from **Awaiting review**. New imported records are pending. The review drawer shows the source and lets the owner decide which app grants, if any, receive the approved fact. A reimport proposes changed content under the same record ID. If the owner corrected that record while a proposal was pending, the stale proposal can be dismissed and reviewed again against the current record.
 
-Connecting a source authorizes ingestion into UPBI. The existing **App access** flow controls release to apps and assistants, including MCP. Imported evidence uses restricted visibility. Disconnecting clears the stored credentials and stops future imports through UPBI. Previously imported records remain reviewable. Revoke the UPBI app from the provider account to withdraw its authorization there too.
+Connecting a data source authorizes ingestion into UPBI. **Apps & assistants** controls release to apps and assistants, including MCP. Imported evidence uses restricted visibility. Disconnecting clears the stored credentials and stops future imports through UPBI. Previously imported records remain reviewable. Revoke the UPBI app from the provider account to withdraw its authorization there too.
 
 ## Installation
 
@@ -100,4 +100,4 @@ Create a Slack app with bot scopes `channels:read` and `channels:history`, regis
 
 ### MCP assistants and connector requests
 
-In **Add connection**, choose **ChatGPT** or **Claude** to open assistant registration and obtain the `/mcp` endpoint. The assistant performs OAuth through its own custom MCP setup. An active owner grant displays the assistant on **Connections**. Choose **Request a connector** to submit an app and use case to **Site administration → Connector requests** on the same UPBI installation. [ChatGPT MCP setup](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) · [Claude MCP setup](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+Open **Apps & assistants** on the company graph and select **Connect ChatGPT** or **Connect Claude** to open registration and get the `/mcp` endpoint. The assistant performs OAuth through its own custom MCP setup. The drawer shows each active grant’s scopes and expiry. In **Sources → Connections**, use **Request a connector** to submit a data integration request to **Site administration → Connector requests**. [ChatGPT MCP setup](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) · [Claude MCP setup](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)

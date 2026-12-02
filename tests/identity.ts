@@ -4,7 +4,7 @@ import { Pool } from "pg";
 import { generateKeyPair, SignJWT, createLocalJWKSet, exportJWK } from "jose";
 import { migrate } from "../scripts/migrate";
 import { pool, transaction } from "../server/db";
-import { startCompany } from "../server/website/store";
+import { snapshot, startCompany } from "../server/website/store";
 import {
   identity,
   actorForUser,
@@ -196,6 +196,26 @@ async function main() {
     assert.equal(grant.brain, brain);
     assert.deepEqual(grant.recordIds, [record]);
     assert.deepEqual(grant.scopes, ["brain:read"]);
+    const graphGrants = async () =>
+      (await transaction((db) => snapshot(db, brain, actor), true))
+        .assistantGrants;
+    assert.deepEqual(
+      (await graphGrants())?.map(({ name, scopes, recordCount }) => ({
+        name,
+        scopes,
+        recordCount,
+      })),
+      [{ name: "Claude", scopes: ["brain:read"], recordCount: 1 }],
+    );
+    await pool().query(
+      "INSERT INTO website_members(brain,actor,role) VALUES($1,'guest-fixture','contributor')",
+      [brain],
+    );
+    assert.equal(
+      (await transaction((db) => snapshot(db, brain, "guest-fixture"), true))
+        .assistantGrants,
+      undefined,
+    );
     await pool().query(
       "UPDATE knowledge SET revision=revision+1 WHERE brain=$1 AND id=$2",
       [brain, record],
@@ -253,6 +273,7 @@ async function main() {
     );
     await revokeConsent(next.session.user.id, grant.id);
     await assert.rejects(resourceAccess(apiRequest));
+    assert.deepEqual(await graphGrants(), []);
     const localKeys = createLocalJWKSet({ keys: [jwk] });
     const proof = await new SignJWT({
       nonce: "test-nonce",

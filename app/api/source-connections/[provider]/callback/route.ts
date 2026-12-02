@@ -25,6 +25,7 @@ export async function GET(
       query.get("realmId"),
     );
     const url = new URL(sourcesPath(result.brain), origin);
+    url.searchParams.set("tab", "connections");
     url.searchParams.set("connection", result.connected ? "success" : "error");
     return new Response(null, {
       status: 303,

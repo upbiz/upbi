@@ -374,6 +374,8 @@ async function run() {
     (await finishConnection("drive", actor, state, "mock-code")).connected,
     true,
   );
+  assert.deepEqual((await see()).connectedSources, ["drive"]);
+  assert.equal((await see(viewer)).connectedSources, undefined);
   await assert.rejects(
     finishConnection("drive", actor, state, "mock-code"),
     hasStatus(404),
@@ -419,6 +421,7 @@ async function run() {
     "Imported documents",
   ]);
   assert.equal(imported.approved, false);
+  assert.equal(imported.findings[0].connector, true);
   assert.ok(
     !(await see(viewer)).records.some((record) => record.id === imported.id),
   );

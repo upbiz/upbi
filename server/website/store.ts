@@ -34,6 +34,7 @@ import type {
 } from "./types";
 import { canRunWebsiteScan } from "./types";
 import { findingNavigation } from "./navigation";
+import { assistantProviders } from "../connections/catalog";
 
 export async function membership(db: Db, brain: string, actor: string) {
   const r = (
@@ -208,6 +209,7 @@ export async function snapshot(
   const finds = (
     await db.query(
       `SELECT f.id,f.record_id,f.value,f.status,s.label AS source,s.excerpt,coalesce(p.url,f.connector_url) AS url,
+      f.connector_base_revision IS NOT NULL AS connector,
       CASE WHEN f.actor IS NULL THEN 'Website' WHEN f.actor=$2 THEN 'You' ELSE 'Contributor' END AS author,f.observed_at
     FROM website_findings f JOIN sources s ON s.brain=f.brain AND s.id=f.source_id AND s.active
     LEFT JOIN website_pages p ON p.brain=f.brain AND p.id=f.page_id
@@ -274,6 +276,7 @@ export async function snapshot(
               excerpt: f.excerpt,
               url: f.url,
               author: f.author,
+              connector: f.connector,
               at: f.observed_at.toISOString(),
             }) as Finding,
         ),
@@ -326,6 +329,24 @@ export async function snapshot(
     scanMode: m.scan_mode,
     scanUsesCredits: cloudBilling(),
     ...(owner && {
+      connectedSources: (
+        await db.query<{
+          provider: NonNullable<WebsiteBrain["connectedSources"]>[number];
+        }>(
+          "SELECT provider FROM source_connections WHERE brain=$1 ORDER BY provider",
+          [brain],
+        )
+      ).rows.map(({ provider }) => provider),
+      assistantGrants: (
+        await db.query<NonNullable<WebsiteBrain["assistantGrants"]>[number]>(
+          `SELECT g.id,c.name,g.scopes,cardinality(g.record_ids) AS "recordCount",g.expires_at AS "expiresAt"
+           FROM assistant_consents g JOIN "oauthClient" c ON c."clientId"=g.client_id
+           WHERE g.brain=$1 AND g.actor=$2 AND g.revoked_at IS NULL AND g.expires_at>now()
+             AND c.disabled IS NOT TRUE AND c.name=ANY($3::text[])
+           ORDER BY c.name,g.expires_at`,
+          [brain, actor, assistantProviders],
+        )
+      ).rows,
       scanSchedules: (
         await db.query<WebsiteSchedule>(
           `SELECT id,scope,url,cadence,next_run_at AS "nextRunAt",last_run_at AS "lastRunAt",

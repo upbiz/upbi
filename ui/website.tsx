@@ -1,12 +1,5 @@
 "use client";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRightIcon,
   ChevronRightIcon,
@@ -17,7 +10,7 @@ import {
   ReloadIcon,
 } from "@radix-ui/react-icons";
 import type { WebsiteBrain } from "@/server/website/types";
-import { canRunWebsiteScan, websiteRoleLabel } from "@/server/website/types";
+import { websiteRoleLabel } from "@/server/website/types";
 import { Graph } from "./graph";
 import {
   CanvasHeading,
@@ -40,6 +33,7 @@ import {
 } from "./site-model";
 import { KnowledgeTree } from "./knowledge-tree";
 import { WebsiteSources } from "./website-sources";
+import { useWebsiteBrain } from "./use-website-brain";
 import {
   AppPanel,
   Contributors,
@@ -51,38 +45,46 @@ const labels: Record<Panel, string> = {
   index: "Knowledge index",
   people: "Contributors",
   questions: "Open questions",
-  apps: "App access",
+  apps: "Apps & assistants",
   record: "Record inspector",
   source: "Sources",
 };
 export function WebsiteView({
   initial = null,
   initialRecord,
+  initialPanel = "graph",
   openNew = false,
   sampleConsent,
   companies = [],
 }: {
   initial?: WebsiteBrain | null;
   initialRecord?: string;
+  initialPanel?: "graph" | "source" | "apps";
   openNew?: boolean;
   sampleConsent?: ReactNode;
   companies?: { id: string; name: string }[];
 }) {
-  const [b, setBrain] = useState(initial),
-    [creating, setCreating] = useState(openNew),
+  const [creating, setCreating] = useState(openNew),
     [consent, setConsent] = useState(Boolean(sampleConsent)),
-    [panel, setPanel] = useState<Panel>(initialRecord ? "record" : "graph");
+    [panel, setPanel] = useState<Panel>(
+      initialRecord ? "record" : initialPanel,
+    );
+  const {
+    brain: b,
+    act,
+    replaceBrain,
+    busy,
+    error,
+    setError,
+    scanning,
+    assistantMode,
+    scanError,
+    retryScan,
+  } = useWebsiteBrain(initial, panel === "source");
   const [selected, setSelected] = useState(initialRecord ?? initial?.id ?? ""),
-    [query, setQuery] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [scanError, setScanError] = useState(""),
-    [retry, setRetry] = useState(0);
+    [query, setQuery] = useState("");
   const [focusSearch, setFocusSearch] = useState(false);
-  const searchRef = useRef<HTMLInputElement>(null),
-    mutation = useRef(0),
-    currentId = useRef(b?.id);
-  currentId.current = b?.id;
+  const searchRef = useRef<HTMLInputElement>(null);
   const appearance = useAppearance(),
     branches = useMemo(() => (b ? websiteIndex(b) : []), [b]),
     map = useMemo(
@@ -92,15 +94,7 @@ export function WebsiteView({
           : { nodes: exampleNodes, edges: exampleEdges },
       [b, selected, branches],
     );
-  const pending =
-      b?.pages.filter((p) => p.status === "queued" || p.status === "reading")
-        .length ?? 0,
-    failed = b?.pages.filter((p) => p.status === "failed") ?? [];
-  const id = b?.id,
-    run = b?.run,
-    scanning = pending > 0,
-    assistantMode = b?.scanMode === "assistant",
-    observeScan = assistantMode || (b ? !canRunWebsiteScan(b.role) : false);
+  const failed = b?.pages.filter((p) => p.status === "failed") ?? [];
   const select = (id: string) => {
     if (id === websiteSourcesNode) return navigate("source");
     setSelected(id);
@@ -125,96 +119,12 @@ export function WebsiteView({
       setFocusSearch(false);
     }
   }, [focusSearch, panel]);
-  const refresh = useCallback(async (company: string) => {
-    const seq = mutation.current;
-    const res = await fetch("/onboarding/brains/" + company, {
-      cache: "no-store",
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    if (company === currentId.current && seq === mutation.current)
-      setBrain(data.brain);
-  }, []);
-  useEffect(() => {
-    if (!id || !scanning) return;
-    if (observeScan) {
-      const timer = setInterval(() => void refresh(id), 5000);
-      return () => clearInterval(timer);
-    }
-    const ctl = new AbortController();
-    setScanError("");
-    (async () => {
-      try {
-        while (!ctl.signal.aborted) {
-          const seq = mutation.current,
-            res = await fetch("/onboarding/brains/" + id + "/next", {
-              method: "POST",
-              signal: ctl.signal,
-            });
-          const data = await res.json();
-          if (!res.ok) throw Error(data.error?.message ?? "Scan interrupted.");
-          if (ctl.signal.aborted || currentId.current !== id) return;
-          const next: WebsiteBrain = data.brain;
-          if (next.run !== run) return;
-          if (seq === mutation.current) setBrain(next);
-          else await refresh(id);
-          if (
-            !next.pages.some(
-              (p) => p.status === "queued" || p.status === "reading",
-            )
-          )
-            return;
-          if (next.pages.some((p) => p.status === "reading"))
-            await new Promise((r) => setTimeout(r, 650));
-        }
-      } catch (e) {
-        if (!ctl.signal.aborted) setScanError((e as Error).message);
-      }
-    })();
-    return () => ctl.abort();
-  }, [id, run, scanning, retry, refresh, observeScan]);
-  useEffect(() => {
-    if (panel !== "source" || !id || scanning || busy) return;
-    const timer = setInterval(() => void refresh(id), 12000);
-    return () => clearInterval(timer);
-  }, [panel, id, scanning, busy, refresh]);
-  const act = async (route: string, body?: Record<string, unknown>) => {
-    if (!id) return null;
-    mutation.current++;
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/onboarding/brains/" + id + "/" + route, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body ?? {}),
-      });
-      const data = await res.json();
-      if (currentId.current !== id) return null;
-      if (!res.ok) {
-        if (res.status === 409) await refresh(id);
-        throw Error(data.error?.message ?? "The change could not be saved.");
-      }
-      mutation.current++;
-      setBrain(data.brain);
-      return data;
-    } catch (err) {
-      if (currentId.current === id) setError((err as Error).message);
-      return null;
-    } finally {
-      if (currentId.current === id) setBusy(false);
-    }
-  };
   const start = (next: WebsiteBrain) => {
-    mutation.current++;
-    currentId.current = next.id;
-    setBrain(next);
+    replaceBrain(next);
     setSelected(next.id);
     setPanel("graph");
     setCreating(false);
     setConsent(false);
-    setError("");
-    setScanError("");
     window.history.replaceState(
       null,
       "",
@@ -422,6 +332,11 @@ export function WebsiteView({
         />
         {b && (
           <div className="workspace-shortcuts">
+            {b.role === "owner" && !b.assistantGrants?.length && (
+              <button className="text-button" onClick={() => navigate("apps")}>
+                Connect an assistant
+              </button>
+            )}
             {selected !== b.id && (
               <button
                 className="text-button"
@@ -486,10 +401,7 @@ export function WebsiteView({
                 <GlobeIcon />
                 {scanError || failed[0]?.error}
                 {scanError ? (
-                  <button
-                    title="Resume scan"
-                    onClick={() => setRetry((n) => n + 1)}
-                  >
+                  <button title="Resume scan" onClick={retryScan}>
                     <ReloadIcon />
                   </button>
                 ) : (

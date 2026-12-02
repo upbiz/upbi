@@ -1950,7 +1950,13 @@ export function CompanySettings({
           <a href={"/workspace/" + encodeURIComponent(brain) + "/billing"}>
             <ReaderIcon /> Billing and usage
           </a>
-          <a href={"/workspace/" + encodeURIComponent(brain) + "/sources"}>
+          <a
+            href={
+              "/workspace/" +
+              encodeURIComponent(brain) +
+              "/sources?tab=connections"
+            }
+          >
             <Link2Icon /> Connections
           </a>
         </nav>

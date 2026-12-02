@@ -11,7 +11,6 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeftIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   Cross2Icon,
@@ -21,10 +20,8 @@ import {
   PlusIcon,
 } from "@radix-ui/react-icons";
 import {
-  assistantProviders,
   connectorCatalog,
   resourceImports,
-  type AssistantProvider,
   type ResourceChoice,
   type ResourceImport,
 } from "@/server/connections/catalog";
@@ -279,7 +276,7 @@ function Dialog({
 }
 
 type ConnectionChoice = {
-  id: Provider | AssistantProvider;
+  id: Provider;
   name: string;
   description: string;
   category: string;
@@ -289,7 +286,6 @@ type ConnectionChoice = {
 function AddConnection({
   brain,
   rows,
-  assistants,
   initialRequest,
   initialStripe,
   close,
@@ -297,7 +293,6 @@ function AddConnection({
 }: {
   brain: string;
   rows: Row[];
-  assistants: { name: AssistantProvider; grants: number }[];
   initialRequest: boolean;
   initialStripe: boolean;
   close: () => void;
@@ -309,26 +304,13 @@ function AddConnection({
   );
   const [notice, setNotice] = useState<Notice>();
   const [busy, setBusy] = useState(false);
-  const options: ConnectionChoice[] = [
-    ...rows
-      .filter((row) => !row.linked)
-      .map(({ provider, ready }) => ({
-        id: provider,
-        ...connectorCatalog[provider],
-        available: ready,
-      })),
-    ...assistantProviders
-      .filter(
-        (name) => !assistants.some((assistant) => assistant.name === name),
-      )
-      .map((name) => ({
-        id: name,
-        name,
-        description: "Connect with MCP and grant selected company context",
-        category: "MCP assistants",
-        available: true,
-      })),
-  ];
+  const options: ConnectionChoice[] = rows
+    .filter((row) => !row.linked)
+    .map(({ provider, ready }) => ({
+      id: provider,
+      ...connectorCatalog[provider],
+      available: ready,
+    }));
   const term = query.trim().toLowerCase();
   const matching = options.filter((option) =>
     [option.name, option.description, option.category].some((value) =>
@@ -409,22 +391,11 @@ function AddConnection({
                   <strong>{option.name}</strong>
                   <small>{option.description}</small>
                 </div>
-                {option.id === "ChatGPT" || option.id === "Claude" ? (
-                  <Link
-                    className="set-button"
-                    href={
-                      "/consent/grants?assistant=" +
-                      option.id +
-                      "#register-assistant"
-                    }
-                  >
-                    Set up MCP
-                  </Link>
-                ) : option.available ? (
+                {option.available ? (
                   <button
                     className="set-button"
                     disabled={busy}
-                    onClick={() => void connect(option.id as Provider)}
+                    onClick={() => void connect(option.id)}
                   >
                     Connect
                   </button>
@@ -433,7 +404,7 @@ function AddConnection({
                     className="source-setup-link"
                     href={
                       "https://github.com/upbiz/upbi/blob/main/docs/source-connections.md#" +
-                      (setupSections[option.id as Provider] ?? option.id)
+                      (setupSections[option.id] ?? option.id)
                     }
                   >
                     Needs setup
@@ -1079,7 +1050,6 @@ export function SourceConnections({
   pending,
   targets,
   schedules,
-  assistants,
   returned,
 }: {
   brain: string;
@@ -1087,7 +1057,6 @@ export function SourceConnections({
   pending: { id: string; label: string }[];
   targets: Target[];
   schedules: (ImportSchedule & { provider: Provider })[];
-  assistants: { name: AssistantProvider; grants: number }[];
   returned?: string;
 }) {
   const router = useRouter();
@@ -1133,23 +1102,17 @@ export function SourceConnections({
 
   const connected = initial.filter((row) => row.linked);
   return (
-    <main className="settings-index source-settings">
-      <Link className="settings-back source-back" href={"/workspace/" + brain}>
-        <ArrowLeftIcon /> Settings
-      </Link>
-      <div className="settings-titlebar">
-        <h1>Connections</h1>
+    <section aria-label="Connections">
+      <div className="source-tab-actions">
         <button className="set-button" onClick={() => setModal("add")}>
           <PlusIcon /> Add connection
         </button>
       </div>
       <Feedback notice={notice} />
       <div className="source-list">
-        {!connected.length && !assistants.length && (
+        {!connected.length && (
           <div className="source-row">
-            <p className="source-muted">
-              Your connected apps and assistants will appear here.
-            </p>
+            <p className="source-muted">No connected data sources.</p>
           </div>
         )}
         {connected.map((row) => {
@@ -1237,27 +1200,6 @@ export function SourceConnections({
             </section>
           );
         })}
-        {assistants.map(({ name, grants }) => (
-          <section className="source-row" key={name} aria-label={name}>
-            <div className="source-info">
-              <span className="source-icon" aria-hidden>
-                <Link2Icon />
-              </span>
-              <div>
-                <h2>{name}</h2>
-                <small>
-                  MCP · {grants} active {grants === 1 ? "grant" : "grants"}
-                </small>
-              </div>
-            </div>
-            <Link
-              className="set-button"
-              href={"/consent/grants?assistant=" + name}
-            >
-              Manage access
-            </Link>
-          </section>
-        ))}
       </div>
       {!!pending.length && (
         <details className="source-review">
@@ -1291,7 +1233,6 @@ export function SourceConnections({
         <AddConnection
           brain={brain}
           rows={initial}
-          assistants={assistants}
           initialRequest={modal === "request"}
           initialStripe={stripeReconnect}
           close={() => {
@@ -1323,6 +1264,6 @@ export function SourceConnections({
           changed={() => router.refresh()}
         />
       )}
-    </main>
+    </section>
   );
 }

@@ -5,8 +5,8 @@ import {
   ArrowRightIcon,
   ChevronRightIcon,
   GlobeIcon,
-  Link2Icon,
 } from "@radix-ui/react-icons";
+import { connectorCatalog } from "@/server/connections/catalog";
 import type { Cadence } from "@/server/schedule-time";
 import {
   canRunWebsiteScan,
@@ -15,6 +15,7 @@ import {
 } from "@/server/website/types";
 import { recordTitle } from "./site-model";
 import type { Action } from "./web-review";
+import { useWebsiteBrain } from "./use-website-brain";
 
 const scheduleStatus = {
   running: "Scanning",
@@ -36,12 +37,14 @@ export function WebsiteSources({
   scanning,
   act,
   select,
+  standalone = false,
 }: {
   brain: WebsiteBrain;
   busy: boolean;
   scanning: boolean;
   act: Action;
   select: (id: string) => void;
+  standalone?: boolean;
 }) {
   const [siteUrl, setSiteUrl] = useState("");
   const [pageUrl, setPageUrl] = useState("");
@@ -52,10 +55,17 @@ export function WebsiteSources({
   const [cadence, setCadence] = useState<Cadence>("weekly");
   const owner = brain.role === "owner";
   const workspace = "/workspace/" + encodeURIComponent(brain.id);
+  const sources = workspace + "/sources";
+  const nextRun = brain.scanSchedules
+    ?.map((s) => s.nextRunAt)
+    .filter(Boolean)
+    .sort()[0];
   const pending = brain.records
     .flatMap((record) => {
       const findings = record.findings.filter(
-        (f) => f.author === "Website" && f.status === "pending",
+        (f) =>
+          (f.author === "Website" || (!standalone && f.connector)) &&
+          f.status === "pending",
       );
       return findings.length
         ? [
@@ -74,16 +84,25 @@ export function WebsiteSources({
 
   return (
     <>
-      <div className="row-between">
-        <h2>Sources</h2>
-        {owner && (
-          <a className="outline-button" href={workspace + "/sources"}>
-            <Link2Icon /> Connections <ArrowRightIcon />
-          </a>
-        )}
-      </div>
+      {!standalone && (
+        <div className="row-between">
+          <h2>Sources</h2>
+          {owner && (
+            <a className="outline-button" href={sources}>
+              Manage sources <ArrowRightIcon />
+            </a>
+          )}
+        </div>
+      )}
       <section className="sheet-section">
-        <h3>Website</h3>
+        <div className="row-between">
+          <h3>Website</h3>
+          {owner && standalone && (
+            <a className="text-button" href={workspace + "#scan"}>
+              Crawl settings <ArrowRightIcon />
+            </a>
+          )}
+        </div>
         {brain.url && <p className="source-url">{brain.url}</p>}
         {brain.pages.length > 0 && (
           <p className="muted" role="status">
@@ -149,8 +168,21 @@ export function WebsiteSources({
           </>
         )}
       </section>
-      {owner && (
+      {owner && !standalone && (
         <section className="sheet-section">
+          <div className="row-between">
+            <h3>Schedule</h3>
+            <a className="text-button" href={sources + "#schedule"}>
+              Manage schedule <ArrowRightIcon />
+            </a>
+          </div>
+          <p className="muted">
+            {nextRun ? "Next " + formatTime(nextRun) : "No upcoming scans"}
+          </p>
+        </section>
+      )}
+      {owner && standalone && (
+        <section className="sheet-section" id="schedule">
           <div className="row-between">
             <h3>Schedule</h3>
             <button
@@ -304,26 +336,45 @@ export function WebsiteSources({
       {pending.length > 0 && (
         <section className="sheet-section">
           <h3>
-            Website findings <span>{pending.length}</span>
+            {standalone ? "Website findings" : "Recent findings"}{" "}
+            <span>{pending.length}</span>
           </h3>
-          {pending.map(({ record, conflict }) => (
-            <button
-              className="sheet-row"
-              key={record.id}
-              onClick={() => select(record.id)}
-            >
-              <span>
-                {recordTitle(record)}{" "}
-                <small className="state-tag">
-                  {conflict ? "Conflict" : "Needs review"}
-                </small>
-              </span>
-              <ChevronRightIcon />
-            </button>
-          ))}
+          {(standalone ? pending : pending.slice(0, 4)).map(
+            ({ record, conflict }) => (
+              <button
+                className="sheet-row"
+                key={record.id}
+                onClick={() => select(record.id)}
+              >
+                <span>
+                  {recordTitle(record)}{" "}
+                  <small className="state-tag">
+                    {conflict ? "Conflict" : "Needs review"}
+                  </small>
+                </span>
+                <ChevronRightIcon />
+              </button>
+            ),
+          )}
         </section>
       )}
-      {brain.pages.length > 0 && (
+      {!standalone && owner && (
+        <section className="sheet-section">
+          <div className="row-between">
+            <h3>Data connections</h3>
+            <a className="text-button" href={sources + "?tab=connections"}>
+              Connections <ArrowRightIcon />
+            </a>
+          </div>
+          <p className="muted">
+            {brain.connectedSources
+              ?.map((provider) => connectorCatalog[provider]?.name)
+              .filter(Boolean)
+              .join(", ") || "No data connections"}
+          </p>
+        </section>
+      )}
+      {standalone && brain.pages.length > 0 && (
         <section className="sheet-section">
           <h3>
             Pages in latest scan <span>{brain.pages.length}</span>
@@ -343,5 +394,56 @@ export function WebsiteSources({
         </section>
       )}
     </>
+  );
+}
+
+export function WebsiteSourceSettings({ initial }: { initial: WebsiteBrain }) {
+  const {
+    brain,
+    act,
+    busy,
+    error,
+    scanning,
+    scanError,
+    assistantMode,
+    retryScan,
+  } = useWebsiteBrain(initial, true);
+  if (!brain) return null;
+  const graphRecord = (id: string) =>
+    window.location.assign(
+      "/?" + new URLSearchParams({ company: brain.id, record: id }),
+    );
+  return (
+    <div className="source-website">
+      {error && (
+        <p role="alert" className="studio-error">
+          {error}
+        </p>
+      )}
+      {scanError && (
+        <p role="status" className="studio-error">
+          {scanError}{" "}
+          <button className="text-button" onClick={retryScan}>
+            Resume scan
+          </button>
+        </p>
+      )}
+      {scanning && assistantMode && (
+        <a
+          className="outline-button"
+          href={"/workspace/" + encodeURIComponent(brain.id) + "#scan"}
+        >
+          Continue with an assistant <ArrowRightIcon />
+        </a>
+      )}
+      <WebsiteSources
+        brain={brain}
+        busy={busy}
+        scanning={scanning}
+        act={act}
+        select={graphRecord}
+        standalone
+      />
+    </div>
   );
 }

@@ -15,6 +15,8 @@ import {
   ReloadIcon,
 } from "@radix-ui/react-icons";
 import type { WebsiteBrain, WebRecord, WebPage } from "@/server/website/types";
+import { assistantProviders } from "@/server/connections/catalog";
+import { capabilities } from "@/server/auth/capabilities";
 import { canRunWebsiteScan, websiteRoleLabel } from "@/server/website/types";
 import { recordTitle } from "./site-model";
 import type { Panel } from "./studio";
@@ -500,7 +502,7 @@ export function AppPanel({
 }) {
   const owner = b.role === "owner",
     g = b.grants[0],
-    org = b.records.find((r) => r.id === b.id)!;
+    org = b.records.find((r) => r.id === b.id);
   const [choosing, setChoosing] = useState(false),
     [ids, setIds] = useState<string[]>([b.id]),
     [days, setDays] = useState(14),
@@ -540,22 +542,73 @@ export function AppPanel({
   ]);
   return (
     <>
-      <div className="drawer-kicker">App access</div>
-      <h2>Apps</h2>
-      <div className="role-card">
-        <Component1Icon />
-        <div>
-          <b>Support</b>
-          <p>
-            {g
-              ? "Read only · expires " +
-                new Date(g.expiresAt).toLocaleDateString()
-              : owner
-                ? "No active grant"
-                : "Owner authorization required"}
-          </p>
-        </div>
+      <h2>Apps &amp; assistants</h2>
+      <div className="assistant-cards" aria-label="AI assistants">
+        {assistantProviders.map((name) => {
+          const grants =
+            b.assistantGrants?.filter((grant) => grant.name === name) ?? [];
+          const href =
+            "/consent/grants?" +
+            new URLSearchParams({ assistant: name, brain: b.id });
+          return (
+            <section key={name} className="assistant-card" aria-label={name}>
+              <div className="row-between">
+                <h3>{name}</h3>
+                <span className={"state-tag" + (grants.length ? " yes" : "")}>
+                  {grants.length
+                    ? "Connected"
+                    : owner
+                      ? "Available"
+                      : "Owner access"}
+                </span>
+              </div>
+              {owner && (
+                <a
+                  className="outline-button"
+                  href={href + (grants.length ? "" : "#register-assistant")}
+                >
+                  {grants.length ? "Manage " : "Connect "}
+                  {name} <ArrowRightIcon />
+                </a>
+              )}
+              {grants.map((grant) => (
+                <div className="assistant-grant" key={grant.id}>
+                  <span>
+                    {grant.recordCount} selected records · Expires{" "}
+                    {new Date(grant.expiresAt).toISOString().slice(0, 10)}
+                  </span>
+                  <ul>
+                    {grant.scopes
+                      .filter((scope) => Object.hasOwn(capabilities, scope))
+                      .map((scope) => (
+                        <li key={scope}>
+                          {capabilities[scope as keyof typeof capabilities]}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          );
+        })}
       </div>
+      <section className="sheet-section">
+        <h3>Reference app</h3>
+        <div className="role-card">
+          <Component1Icon />
+          <div>
+            <b>Support</b>
+            <p>
+              {g
+                ? "Read only · expires " +
+                  new Date(g.expiresAt).toLocaleDateString()
+                : owner
+                  ? "No active grant"
+                  : "Owner authorization required"}
+            </p>
+          </div>
+        </div>
+      </section>
       <section className="sheet-section">
         <h3>App preview</h3>
         <p className="question-line">{contactQuestion}</p>
@@ -634,7 +687,7 @@ export function AppPanel({
                 </label>
               ))}
           </fieldset>
-          {!org.approved && (
+          {!org?.approved && (
             <p className="muted">Confirm the company name to issue a grant.</p>
           )}
           <label>
@@ -650,7 +703,7 @@ export function AppPanel({
               ))}
             </select>
           </label>
-          <button className="studio-primary" disabled={busy || !org.approved}>
+          <button className="studio-primary" disabled={busy || !org?.approved}>
             Authorize Support
           </button>
         </form>

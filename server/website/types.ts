@@ -1,4 +1,8 @@
 import type { Cadence } from "../schedule-time";
+import type {
+  AssistantProvider,
+  connectorCatalog,
+} from "../connections/catalog";
 
 export type ScanScope = "site" | "page";
 export type WebsiteSchedule = {
@@ -20,6 +24,7 @@ export type Finding = {
   excerpt: string;
   url: string | null;
   author: string;
+  connector?: boolean;
   at: string;
 };
 export type WebRecord = {
@@ -64,6 +69,14 @@ export type WebsiteBrain = {
   scanMode: "assistant" | "shared" | "upbi";
   scanUsesCredits?: boolean;
   scanSchedules?: WebsiteSchedule[];
+  connectedSources?: (keyof typeof connectorCatalog)[];
+  assistantGrants?: {
+    id: string;
+    name: AssistantProvider;
+    scopes: string[];
+    recordCount: number;
+    expiresAt: string;
+  }[];
   pages: WebPage[];
   records: WebRecord[];
   sourceRelationships?: { from: string; to: string; label: string }[];

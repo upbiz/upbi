@@ -17,18 +17,29 @@ export const metadata = { title: "Assistant grants · UPBI" };
 export default async function Grants({
   searchParams,
 }: {
-  searchParams: Promise<{ assistant?: string }>;
+  searchParams: Promise<{ assistant?: string; brain?: string }>;
 }) {
-  const { assistant } = await searchParams;
+  const { assistant, brain } = await searchParams;
   const initialAssistant = assistant === "Claude" ? "Claude" : "ChatGPT";
+  const selectedAssistant =
+    assistant === "Claude" || assistant === "ChatGPT" ? assistant : undefined;
+  const company = typeof brain === "string" ? brain : undefined;
+  const query = new URLSearchParams();
+  if (company) query.set("brain", company);
+  if (selectedAssistant) query.set("assistant", selectedAssistant);
+  const grantPage = "/consent/grants" + (query.size ? "?" + query : "");
   const user = await userSession(await headers());
-  if (!user) redirect("/sign-in?returnTo=%2Fconsent%2Fgrants");
+  if (!user) redirect("/sign-in?returnTo=" + encodeURIComponent(grantPage));
   const { rows } = await pool().query(
     `SELECT g.*,b.name,c.name AS client_name FROM assistant_consents g
-    JOIN brains b ON b.id=g.brain JOIN "oauthClient" c ON c."clientId"=g.client_id WHERE g.user_id=$1 ORDER BY g.created_at DESC`,
-    [user.user.id],
+    JOIN brains b ON b.id=g.brain JOIN "oauthClient" c ON c."clientId"=g.client_id
+    WHERE g.user_id=$1 AND ($2::text IS NULL OR g.brain=$2)
+      AND ($3::text IS NULL OR c.name=$3) ORDER BY g.created_at DESC`,
+    [user.user.id, company ?? null, selectedAssistant ?? null],
   );
-  const ownsBrain = (await grantOptions(actorForUser(user.user.id))).length > 0;
+  const ownsBrain = (await grantOptions(actorForUser(user.user.id))).some(
+    ({ id }) => !company || id === company,
+  );
   async function revoke(form: FormData) {
     "use server";
     const current = await userSession(await headers());
@@ -115,8 +126,15 @@ export default async function Grants({
             endpoint={siteOrigin() ? siteOrigin() + "/mcp" : undefined}
           />
         )}
-        <Link className="identity-footer" href="/workspace">
-          Back to workspace
+        <Link
+          className="identity-footer"
+          href={
+            company
+              ? "/?" + new URLSearchParams({ company, panel: "apps" })
+              : "/workspace"
+          }
+        >
+          {company ? "Back to apps & assistants" : "Back to workspace"}
         </Link>
       </section>
     </main>
