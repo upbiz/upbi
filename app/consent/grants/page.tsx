@@ -63,7 +63,7 @@ export default async function Grants({
     <main className="identity-page">
       <div className="identity-top">
         <Link href="/workspace" className="identity-brand">
-          <img src="/icon.svg" alt="" width="28" height="28" /> UPBI
+          UPBI
         </Link>
       </div>
       <section className="identity-panel id-wide">

@@ -22,6 +22,7 @@
   --field: #a3ae96;
   --select: #608c54;
   --edge: #d0d3cb;
+  --graph-hub: #262724;
   --redbg: #fcf0ed;
   --red: #923d32;
   --greenbg: #eaf2e6;
@@ -258,6 +259,67 @@ svg {
   position: relative;
   min-height: 0;
   flex: 1;
+}
+.graph-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.graph-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+}
+.graph-mark[hidden],
+.graph-mark img[hidden] {
+  display: none;
+}
+.graph-mark.dim {
+  opacity: 0.22;
+}
+.graph-mark-company {
+  width: 88px;
+  height: 72px;
+  color: #fff;
+  text-align: center;
+}
+.graph-mark-company img {
+  width: 64px;
+  height: 60px;
+  object-fit: contain;
+}
+.graph-company-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  text-wrap: balance;
+  line-height: 1.13;
+  font-weight: 650;
+}
+.graph-mark-function {
+  pointer-events: auto;
+  width: 47px;
+  height: 47px;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.graph-mark-function:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.graph-mark-function svg {
+  width: 24px;
+  height: 24px;
 }
 .graph-canvas {
   position: absolute;
@@ -871,4 +933,58 @@ blockquote {
   .welcome-card {
     margin-top: 50px;
   }
+}
+
+.demo-disclosure {
+  border-bottom: 1px solid var(--line);
+}
+.demo-disclosure summary {
+  padding: 0.42rem 0 0.65rem;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.84rem;
+}
+.demo-disclosure .demo-disclosure {
+  margin-left: 0.65rem;
+}
+.demo-disclosure .demo-disclosure:last-child {
+  border-bottom: 0;
+}
+.demo-list {
+  padding: 0;
+  list-style: none;
+}
+.demo-list li {
+  border-bottom: 1px solid var(--line);
+}
+.demo-list li:last-child {
+  border-bottom: 0;
+}
+.demo-list button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.58rem 0.25rem;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.84rem;
+}
+.demo-list button:hover {
+  background: var(--canvas);
+}
+.demo-list button svg {
+  flex: none;
+  color: var(--muted);
+}
+.demo-list small {
+  display: block;
+  margin-top: 0.16rem;
+  color: var(--muted);
+  line-height: 1.45;
 }

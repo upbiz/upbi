@@ -78,59 +78,6 @@
   background: transparent;
   font: inherit;
 }
-.demo-disclosure {
-  border-bottom: 1px solid var(--line);
-}
-.demo-disclosure summary {
-  padding: 0.42rem 0 0.65rem;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 0.84rem;
-}
-.demo-disclosure .demo-disclosure {
-  margin-left: 0.65rem;
-}
-.demo-disclosure .demo-disclosure:last-child {
-  border-bottom: 0;
-}
-.demo-list {
-  padding: 0;
-  list-style: none;
-}
-.demo-list li {
-  border-bottom: 1px solid var(--line);
-}
-.demo-list li:last-child {
-  border-bottom: 0;
-}
-.demo-list button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.58rem 0.25rem;
-  text-align: left;
-  color: var(--ink);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.84rem;
-}
-.demo-list button:hover {
-  background: var(--canvas);
-}
-.demo-list button svg {
-  flex: none;
-  color: var(--muted);
-}
-.demo-list small {
-  display: block;
-  margin-top: 0.16rem;
-  color: var(--muted);
-  line-height: 1.45;
-}
 .demo-properties {
   display: grid;
   gap: 0.55rem;

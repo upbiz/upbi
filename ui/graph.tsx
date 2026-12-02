@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { type Core } from "cytoscape";
 import { arrangeGraph, nodeDiameter } from "./graph-layout";
 import {
@@ -7,18 +7,59 @@ import {
   TargetIcon,
   PlusIcon,
   MinusIcon,
+  BarChartIcon,
+  PersonIcon,
+  GearIcon,
+  RocketIcon,
+  ChatBubbleIcon,
+  IdCardIcon,
+  CodeIcon,
+  TokensIcon,
+  MixIcon,
 } from "@radix-ui/react-icons";
 export type GraphNode = {
   id: string;
   label: string;
-  x: number;
-  y: number;
   kind: string;
   family?: string;
   parentNode?: string;
   hint?: string;
   title?: string;
 };
+const functionStyles = new Map([
+  ["Company", { Icon: IdCardIcon, tone: "company" }],
+  ["Product", { Icon: RocketIcon, tone: "offer" }],
+  ["Growth", { Icon: BarChartIcon, tone: "rule" }],
+  ["Customers", { Icon: ChatBubbleIcon, tone: "evidence" }],
+  ["Operations", { Icon: GearIcon, tone: "place" }],
+  ["People", { Icon: PersonIcon, tone: "evidence" }],
+  ["Technology", { Icon: CodeIcon, tone: "place" }],
+  ["Finance", { Icon: TokensIcon, tone: "attribute" }],
+]);
+
+const functionStyle = (name: string) =>
+  functionStyles.get(name) ?? { Icon: MixIcon, tone: "company" };
+
+function CompanyMark({ name, icon }: { name: string; icon?: string }) {
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">(
+    "loading",
+  );
+  return (
+    <>
+      {status !== "ready" && <span className="graph-company-name">{name}</span>}
+      {icon && status !== "failed" && (
+        <img
+          src={icon}
+          alt=""
+          hidden={status !== "ready"}
+          referrerPolicy="no-referrer"
+          onLoad={() => setStatus("ready")}
+          onError={() => setStatus("failed")}
+        />
+      )}
+    </>
+  );
+}
 export type GraphEdge = {
   from: string;
   to: string;
@@ -34,7 +75,7 @@ export function Graph({
   onSelect,
   onFind,
   theme,
-  dynamicLayout = false,
+  companyIcon,
   label = "Company knowledge graph",
 }: {
   nodes: GraphNode[];
@@ -43,27 +84,29 @@ export function Graph({
   onSelect: (id: string) => void;
   onFind: () => void;
   theme: string;
-  dynamicLayout?: boolean;
+  companyIcon?: string;
   label?: string;
 }) {
   const host = useRef<HTMLDivElement>(null),
     tooltip = useRef<HTMLSpanElement>(null),
+    marks = useRef<HTMLDivElement>(null),
     graph = useRef<Core | null>(null),
-    lastPositions = useRef(new Map<string, { x: number; y: number }>()),
-    lastTopology = useRef(""),
     cb = useRef(onSelect),
     auto = useRef(true);
   cb.current = onSelect;
+  const positioned = useMemo(() => arrangeGraph(nodes, edges), [nodes, edges]);
   function showLabels() {
     const cy = graph.current;
-    if (!cy || !dynamicLayout) return;
+    if (!cy) return;
     cy.batch(() => cy.nodes().removeClass("label-hidden"));
     const rank = (node: cytoscape.SingularElementArgument) =>
-      node.data("kind") === "company"
+      node.hasClass("hovered")
         ? 10000
         : node.hasClass("focus")
           ? 1000
-          : (node as cytoscape.NodeSingular).degree();
+          : node.data("kind") === "function"
+            ? 100
+            : (node as cytoscape.NodeSingular).degree();
     const ordered = cy
       .nodes()
       .filter((n) => Boolean(n.data("label")))
@@ -86,11 +129,10 @@ export function Graph({
         includeOverlays: false,
       });
       if (
-        node.data("kind") !== "company" &&
-        (used.some((label) => intersects(rect, label)) ||
-          bodies.some(
-            (body) => body.id !== node.id() && intersects(rect, body.box),
-          ))
+        used.some((label) => intersects(rect, label)) ||
+        bodies.some(
+          (body) => body.id !== node.id() && intersects(rect, body.box),
+        )
       )
         node.addClass("label-hidden");
       else used.push(rect);
@@ -112,8 +154,10 @@ export function Graph({
       cy.center();
     }
     cy.nodes().forEach((n) => {
-      const base = n.data("kind") === "company" ? 16 : 12;
-      n.style("font-size", Math.max(base, 9 / cy.zoom()));
+      n.style(
+        "font-size",
+        Math.max(n.data("kind") === "function" ? 14 : 12, 9 / cy.zoom()),
+      );
     });
     showLabels();
   }
@@ -125,7 +169,7 @@ export function Graph({
       container: host.current,
       elements: [],
       layout: { name: "preset" },
-      minZoom: 0.16,
+      minZoom: 0.025,
       maxZoom: 3,
       autoungrabify: true,
       boxSelectionEnabled: false,
@@ -155,23 +199,40 @@ export function Graph({
         {
           selector: 'node[kind="company"]',
           style: {
-            "border-width": 4,
-            "border-color": color("greenbg"),
+            "background-color": color("graph-hub"),
+            "border-width": 3,
+            "border-color": color("canvas"),
             "outline-width": 1,
-            "outline-color": color("company"),
-            "outline-offset": 1,
-            "font-size": 16,
+            "outline-color": color("muted"),
+            "outline-offset": 2,
+          },
+        },
+        {
+          selector: 'node[kind="function"]',
+          style: {
+            "background-color": color("panel"),
+            "border-color": "data(color)",
+            "border-width": 1.35,
             "font-weight": 700,
+            "text-margin-y": 8,
           },
         },
         { selector: 'node[kind="field"]', style: { opacity: 0.77 } },
         { selector: ".label-hidden", style: { "text-opacity": 0 } },
         {
-          selector: ".focus",
+          selector: "node.focus, node.hovered",
           style: {
             "outline-width": 2,
             "outline-color": color("select"),
             "outline-offset": 4,
+          },
+        },
+        {
+          selector: 'node[kind="function"].hovered',
+          style: {
+            "border-width": 2,
+            "outline-color": "data(color)",
+            "outline-offset": 3,
           },
         },
         {
@@ -219,10 +280,30 @@ export function Graph({
             color: color("muted"),
           },
         },
+        { selector: "node.dim", style: { opacity: 0.22 } },
+        { selector: "edge.dim", style: { opacity: 0.14 } },
+        {
+          selector: "edge.highlight",
+          style: { "line-color": "data(accent)", opacity: 0.8, width: 1.5 },
+        },
       ],
     });
     graph.current = cy;
     auto.current = true;
+    const moveMarks = () => {
+      for (const mark of marks.current?.querySelectorAll<HTMLElement>(
+        "[data-graph-node]",
+      ) ?? []) {
+        const node = cy.getElementById(mark.dataset.graphNode!);
+        mark.hidden = node.empty();
+        if (node.empty()) continue;
+        const { x, y } = node.renderedPosition();
+        const zoom = cy.zoom();
+        mark.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) scale(${zoom})`;
+        mark.classList.toggle("dim", node.hasClass("dim"));
+      }
+    };
+    cy.on("render", moveMarks);
     const observer = new ResizeObserver(() => {
       cy.resize();
       if (auto.current) fit();
@@ -240,7 +321,42 @@ export function Graph({
       cb.current(e.target.data("parentNode") || e.target.id()),
     );
     cy.on("mouseover", "node", (e) => {
-      e.target.connectedEdges().addClass("inspect");
+      const node = e.target as cytoscape.NodeSingular;
+      const branch = node.data("kind") === "function";
+      cy.batch(() => {
+        node.addClass("hovered");
+        if (!branch) {
+          node.connectedEdges().addClass("inspect");
+          return;
+        }
+        const ids = new Set([node.id()]);
+        const queue = [node];
+        for (let i = 0; i < queue.length; i++) {
+          queue[i].outgoers("edge[semantic = 0]").forEach((edge) => {
+            const child = edge.target();
+            if (!ids.has(child.id())) {
+              ids.add(child.id());
+              queue.push(child);
+            }
+          });
+        }
+        cy.nodes()
+          .filter(
+            (item) => item.data("kind") !== "company" && !ids.has(item.id()),
+          )
+          .addClass("dim");
+        for (const edge of cy.edges()) {
+          const withinBranch =
+            ids.has(edge.source().id()) && ids.has(edge.target().id());
+          const entersBranch =
+            edge.source().data("kind") === "company" &&
+            edge.target().id() === node.id();
+          if (withinBranch || entersBranch)
+            edge.data("accent", node.data("color")).addClass("highlight");
+          else edge.addClass("dim");
+        }
+      });
+      showLabels();
       if (host.current) {
         host.current.style.cursor = "pointer";
         const title =
@@ -264,14 +380,16 @@ export function Graph({
       }
     });
     cy.on("mouseover", "edge", (e) => e.target.addClass("inspect"));
-    cy.on("mouseout", "node,edge", () => {
-      cy.edges().removeClass("inspect");
+    const clearHover = () => {
+      cy.elements().removeClass("inspect hovered highlight dim");
       if (host.current) {
         host.current.style.cursor = "grab";
       }
       hideTooltip();
-    });
-    cy.on("tap", hideTooltip);
+      showLabels();
+    };
+    cy.on("mouseout", "node,edge", clearHover);
+    cy.on("tap", clearHover);
     return () => {
       observer.disconnect();
       cy.destroy();
@@ -286,39 +404,23 @@ export function Graph({
       all = new Set<string>(),
       fresh: cytoscape.NodeSingular[] = [];
     const hadNodes = cy.nodes().length > 0;
-    const topology = JSON.stringify([
-      nodes.map(({ id, kind, label }) => [id, kind, Boolean(label)]),
-      edges.map(({ from, to, semantic }) => [from, to, Boolean(semantic)]),
-    ]);
-    const positioned = !dynamicLayout
-      ? nodes
-      : topology === lastTopology.current
-        ? nodes.map((node) => ({
-            ...node,
-            ...lastPositions.current.get(node.id),
-          }))
-        : arrangeGraph(nodes, edges, lastPositions.current);
-    lastTopology.current = topology;
-    lastPositions.current = new Map(
-      positioned.map((n) => [n.id, { x: n.x, y: n.y }]),
-    );
-    const movements: {
-      node: cytoscape.NodeSingular;
-      previous: { x: number; y: number };
-      next: { x: number; y: number };
-    }[] = [];
     cy.batch(() => {
+      cy.elements().removeClass("inspect hovered highlight dim");
       for (const node of positioned) {
-        const next = { x: dynamicLayout ? node.x * 1.3 : node.x, y: node.y };
-        const color = css
-          .getPropertyValue("--" + (node.family ?? node.kind))
-          .trim();
+        const next = { x: node.x, y: node.y };
+        const tone =
+          node.kind === "function"
+            ? functionStyle(node.hint ?? node.label).tone
+            : (node.family ??
+              { collection: "evidence", card: "offer" }[node.kind] ??
+              node.kind);
+        const color = css.getPropertyValue("--" + tone).trim();
         const data = {
           id: node.id,
-          label: node.label,
+          label: node.kind === "company" ? "" : node.label,
           kind: node.kind,
           tip: node.hint,
-          title: node.title,
+          title: node.title ?? node.label,
           parentNode: node.parentNode,
           color,
           size: nodeDiameter(node.kind),
@@ -326,15 +428,8 @@ export function Graph({
         all.add(node.id);
         const n = cy.getElementById(node.id);
         if (n.length) {
-          const previous = { ...n.position() };
           n.data(data);
           n.position(next);
-          if (dynamicLayout && (previous.x !== next.x || previous.y !== next.y))
-            movements.push({
-              node: n as cytoscape.NodeSingular,
-              previous,
-              next,
-            });
         } else
           fresh.push(
             cy.add({
@@ -365,22 +460,10 @@ export function Graph({
     if (auto.current) fit();
     let labelTimer: ReturnType<typeof setTimeout> | undefined;
     if (hadNodes && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      for (const { node, previous, next } of movements) {
-        node.stop(true, false);
-        node.position(previous);
-        node.animate({ position: next }, { duration: 250 });
-      }
       for (const n of fresh) {
-        const end = { ...n.position() },
-          parent = n.neighborhood().nodes().first();
-        if (parent.length)
-          n.position({
-            x: end.x * 0.55 + parent.position("x") * 0.45,
-            y: end.y * 0.55 + parent.position("y") * 0.45,
-          });
         n.style("opacity", 0.15);
         n.animate(
-          { position: end, style: { opacity: 1 } },
+          { style: { opacity: 1 } },
           {
             duration: 340,
             complete: () => {
@@ -393,7 +476,7 @@ export function Graph({
     }
     if (!auto.current) showLabels();
     return () => clearTimeout(labelTimer);
-  }, [nodes, edges, theme, dynamicLayout]);
+  }, [positioned, edges, theme]);
   useEffect(() => {
     const cy = graph.current;
     if (cy) {
@@ -415,6 +498,54 @@ export function Graph({
   return (
     <div className="graph-area">
       <div ref={host} className="graph-canvas" role="img" aria-label={label} />
+      <div ref={marks} className="graph-marks">
+        {nodes
+          .filter((node) => node.kind === "company" || node.kind === "function")
+          .map((node) => {
+            const name = node.title ?? node.label;
+            const { Icon, tone } = functionStyle(name);
+            if (node.kind === "company")
+              return (
+                <span
+                  key={node.id}
+                  className="graph-mark graph-mark-company"
+                  data-graph-node={node.id}
+                  hidden
+                >
+                  <CompanyMark
+                    key={companyIcon}
+                    name={name}
+                    icon={companyIcon}
+                  />
+                </span>
+              );
+            const highlight = (active: boolean) =>
+              graph.current
+                ?.getElementById(node.id)
+                .emit(active ? "mouseover" : "mouseout");
+            return (
+              <button
+                key={node.id}
+                type="button"
+                aria-label={name}
+                className="graph-mark graph-mark-function"
+                data-graph-node={node.id}
+                style={{ color: `var(--${tone})` }}
+                onFocus={() => highlight(true)}
+                onBlur={() => highlight(false)}
+                onPointerEnter={() => highlight(true)}
+                onPointerLeave={() => highlight(false)}
+                onClick={() => {
+                  highlight(false);
+                  onSelect(node.id);
+                }}
+                hidden
+              >
+                <Icon aria-hidden="true" />
+              </button>
+            );
+          })}
+      </div>
       <span
         ref={tooltip}
         className="graph-node-tooltip"

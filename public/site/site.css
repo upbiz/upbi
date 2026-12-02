@@ -158,16 +158,11 @@ figure {
   position: relative;
 }
 .brand {
-  gap: 9px;
   width: fit-content;
   font-size: 21px;
   line-height: 1;
   font-weight: 670;
   letter-spacing: -1.15px;
-}
-.brand img {
-  width: 31px;
-  height: 31px;
 }
 .main-nav {
   gap: 26px;
@@ -1397,10 +1392,6 @@ figure {
   }
   .brand {
     font-size: 19px;
-  }
-  .brand img {
-    width: 28px;
-    height: 28px;
   }
   .graph-area {
     aspect-ratio: 375 / 250;

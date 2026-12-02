@@ -26,9 +26,7 @@ export default async function Page({
   return (
     <main className="identity-page">
       <div className="identity-top">
-        <span className="identity-brand">
-          <img width="28" height="28" src="/icon.svg" alt="" /> UPBI
-        </span>
+        <span className="identity-brand">UPBI</span>
       </div>
       <section className="identity-panel">
         <p>Unlisted demo invitation</p>

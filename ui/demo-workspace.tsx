@@ -21,100 +21,15 @@ import {
   type Panel,
 } from "./studio";
 import { Graph } from "./graph";
-import {
-  inspectedFields,
-  type DemoField,
-  type DemoDefinition,
-} from "./demo-schema";
-import { demoGraph, demoIndex, shownGraph, type Branch } from "./demo-graph";
+import { inspectedFields, type DemoDefinition } from "./demo-schema";
+import { branchContains, demoGraph, demoIndex, shownGraph } from "./demo-graph";
+import { functionLabel } from "./function-label";
+import { KnowledgeTree } from "./knowledge-tree";
 import {
   DemoAssistant,
   emptyAssistant,
   type AssistantState,
 } from "./demo-assistant";
-
-function IndexTree({
-  branches,
-  onSelect,
-}: {
-  branches: Branch[];
-  onSelect: (id: string) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const search = query.trim().toLowerCase();
-  const matches = (field: Pick<DemoField, "id" | "path" | "value">) =>
-    [field.id, ...field.path, field.value]
-      .join(" ")
-      .toLowerCase()
-      .includes(search);
-  return (
-    <div className="demo-drawer">
-      <h2>Knowledge index</h2>
-      <label className="demo-search">
-        <MagnifyingGlassIcon />
-        <input
-          aria-label="Search knowledge"
-          placeholder="Find a field, card or value"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </label>
-      {search ? (
-        <ul className="demo-list">
-          {branches.flatMap((branch) =>
-            branch.collections.flatMap((group) =>
-              group.cards.flatMap((card) =>
-                card.fields.filter(matches).map((field) => (
-                  <li key={field.id}>
-                    <button onClick={() => onSelect(field.id)}>
-                      <span>
-                        {field.label}
-                        <small>{field.path.slice(1, 3).join(" / ")}</small>
-                      </span>
-                      <ChevronRightIcon />
-                    </button>
-                  </li>
-                )),
-              ),
-            ),
-          )}
-        </ul>
-      ) : (
-        branches.map((branch) => (
-          <details className="demo-disclosure" key={branch.id}>
-            <summary>{branch.name}</summary>
-            {branch.collections.map((group) => (
-              <details className="demo-disclosure" key={group.id}>
-                <summary>{group.name}</summary>
-                {group.cards.map((card) => (
-                  <details className="demo-disclosure" key={card.id}>
-                    <summary>{card.name}</summary>
-                    <ul className="demo-list">
-                      {card.fields.map((f) => (
-                        <li key={f.id}>
-                          <button onClick={() => onSelect(f.id)}>
-                            {f.label}
-                            <ChevronRightIcon />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                ))}
-              </details>
-            ))}
-          </details>
-        ))
-      )}
-      {search &&
-        !branches.some((b) =>
-          b.collections.some((g) =>
-            g.cards.some((c) => c.fields.some(matches)),
-          ),
-        ) && <p className="demo-muted">No matching knowledge.</p>}
-    </div>
-  );
-}
 
 export function DemoWorkspace({
   samples,
@@ -126,6 +41,7 @@ export function DemoWorkspace({
   const appearance = useAppearance();
   const [business, setBusiness] = useState<DemoDefinition | null>(null);
   const [stage, setStage] = useState(0);
+  const [indexQuery, setIndexQuery] = useState("");
   const [newCompany, setNewCompany] = useState(true);
   const [panel, setPanel] = useState<Panel>("graph");
   const [selected, setSelected] = useState("");
@@ -160,8 +76,10 @@ export function DemoWorkspace({
     [completeGraph, branches],
   );
   const currentField = fields.find((f) => f.id === selected);
-  const branch = branches.find((b) => selected.startsWith(b.id));
-  const group = branch?.collections.find((g) => selected.startsWith(g.id));
+  const branch = branches.find((b) => branchContains(b, selected));
+  const group = branch?.collections.find(
+    (g) => selected === g.id || selected.startsWith(g.id + "/"),
+  );
   const card = group?.cards.find((c) => c.id === selected);
   const sources = business?.sources ?? [];
   const activeSource = business && sources[stage];
@@ -187,6 +105,7 @@ export function DemoWorkspace({
     setStage(0);
     setSelected("");
     setPanel("graph");
+    setIndexQuery("");
     setNewCompany(false);
     setApproved([]);
     setAssistant(emptyAssistant);
@@ -211,7 +130,26 @@ export function DemoWorkspace({
   let section = "Knowledge";
   if (business && panel === "index") {
     section = "Index";
-    content = <IndexTree branches={branches} onSelect={select} />;
+    content = (
+      <div className="demo-drawer">
+        <h2>Knowledge index</h2>
+        <label className="demo-search">
+          <MagnifyingGlassIcon />
+          <input
+            aria-label="Search knowledge"
+            placeholder="Find a field, card or value"
+            value={indexQuery}
+            onChange={(e) => setIndexQuery(e.target.value)}
+          />
+        </label>
+        <KnowledgeTree
+          branches={branches}
+          selected={selected}
+          query={indexQuery}
+          onSelect={select}
+        />
+      </div>
+    );
   } else if (business && panel === "apps") {
     section = "Apps";
     content = (
@@ -233,8 +171,12 @@ export function DemoWorkspace({
           <LayersIcon />
         </div>
         <p className="demo-path">
-          {currentField?.path.slice(0, 3).join(" / ") ??
-            [branch?.name, group?.name].filter(Boolean).join(" / ")}
+          {currentField
+            ? [
+                functionLabel(currentField.path[0]),
+                ...currentField.path.slice(1, 3),
+              ].join(" / ")
+            : [branch?.name, group?.name].filter(Boolean).join(" / ")}
         </p>
         <h2>{displayName}</h2>
         {currentField ? (
@@ -461,7 +403,6 @@ export function DemoWorkspace({
           />
           {business ? (
             <Graph
-              dynamicLayout
               {...graph}
               selected={selected}
               onSelect={select}
@@ -507,7 +448,7 @@ export function DemoWorkspace({
                 items={[
                   ["Company", "company"],
                   ["Function", "attribute"],
-                  ["Collection", "rule"],
+                  ["Collection", "evidence"],
                   ["Card", "offer"],
                 ]}
               />

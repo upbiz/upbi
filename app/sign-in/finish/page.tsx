@@ -24,7 +24,7 @@ export default async function FinishLink() {
     <main className="identity-page">
       <section className="identity-panel">
         <Link className="identity-brand" href="/">
-          <img src="/icon.svg" alt="" width="28" height="28" /> UPBI
+          UPBI
         </Link>
         <h1>Link ChatGPT</h1>
         {!cookie ? (

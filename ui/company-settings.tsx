@@ -50,7 +50,6 @@ export function SettingsHeader({
   return (
     <header className="settings-header">
       <a className="settings-wordmark" href="/workspace">
-        <img src="/icon.svg" width="26" height="26" alt="" />
         UPBI
       </a>
       <span className="settings-header-split" aria-hidden="true">

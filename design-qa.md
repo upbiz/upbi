@@ -22,3 +22,13 @@ Compared the approved 1122 × 1402 image as two 1122 × 701 desktop frames again
 [Before approval](docs/design/checkpoint-03/daybreak-before.jpg) · [After approval](docs/design/checkpoint-03/daybreak-after.jpg) · [After revocation](docs/design/checkpoint-03/daybreak-revoked.jpg) · [HTTP and CLI proof](docs/design/checkpoint-03/daybreak-proof.json)
 
 final result: passed
+
+## Company graph navigation
+
+Compared the supplied Sales hover reference with the local Growth focus state. The reference is cropped to the graph. UPBI uses its own workspace chrome, palette, and eight equally spaced function icons. The highlighted function keeps its branch readable while other branches recede. Both sample businesses displayed their names in the hub.
+
+- Relayboard completed its simulated scan with 393 catalog fields. Operations opened the relocated Equipment register without removing the other function nodes from the ring.
+- Harbor & Pine Floral displayed the Growth highlight in system dark mode. In light mode, Operations → Equipment register → Equipment profile → Asset ID kept a clear path through the graph. Switching to the index expanded that path and preserved the selected field.
+- The layout tests verified clearance across compact concentric rows for 401 nodes and preserved published field IDs across all eight groups. The production build passed.
+
+final result: passed

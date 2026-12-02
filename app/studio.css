@@ -82,12 +82,8 @@
   background: var(--subtle);
 }
 .studio-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  flex: none;
   text-decoration: none;
-}
-.studio-brand b {
   font-size: 18px;
   letter-spacing: -1.1px;
   font-weight: 750;
@@ -1007,12 +1003,6 @@
     height: 50px;
   }
   .studio-brand {
-    gap: 4px;
-  }
-  .studio-brand svg {
-    width: 23px;
-  }
-  .studio-brand b {
     font-size: 15px;
   }
   .company-name {

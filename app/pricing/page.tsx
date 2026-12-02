@@ -25,8 +25,7 @@ export default async function Pricing() {
       <header className="topbar">
         <div className="wrap top-inner">
           <a className="brand" href="/welcome" aria-label="UPBI home">
-            <img src="/site/brand.svg" width="32" height="32" alt="" />
-            <span>UPBI</span>
+            UPBI
           </a>
           <button
             className="nav-toggle"
@@ -166,7 +165,6 @@ export default async function Pricing() {
         <div className="wrap foot-row">
           <div className="foot-brand">
             <a className="brand" href="/welcome">
-              <img src="/site/brand.svg" width="32" height="32" alt="" />
               UPBI
             </a>
             <span>Universal Protocol for Business Intelligence</span>

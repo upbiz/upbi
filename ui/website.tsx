@@ -12,7 +12,6 @@ import {
   ChevronRightIcon,
   FileTextIcon,
   GlobeIcon,
-  LayersIcon,
   MagnifyingGlassIcon,
   PlusIcon,
   ReloadIcon,
@@ -32,10 +31,13 @@ import {
 } from "./studio";
 import {
   websiteGraph,
+  websiteIndex,
+  companyIcon,
   recordTitle,
   exampleEdges,
   exampleNodes,
 } from "./site-model";
+import { KnowledgeTree } from "./knowledge-tree";
 import {
   AppPanel,
   Contributors,
@@ -80,12 +82,13 @@ export function WebsiteView({
     currentId = useRef(b?.id);
   currentId.current = b?.id;
   const appearance = useAppearance(),
+    branches = useMemo(() => (b ? websiteIndex(b) : []), [b]),
     map = useMemo(
       () =>
         b
-          ? websiteGraph(b, selected)
+          ? websiteGraph(b, selected, branches)
           : { nodes: exampleNodes, edges: exampleEdges },
-      [b, selected],
+      [b, selected, branches],
     );
   const pending =
       b?.pages.filter((p) => p.status === "queued" || p.status === "reading")
@@ -99,12 +102,7 @@ export function WebsiteView({
   const select = (id: string) => {
     setSelected(id);
     if (id.startsWith("function:")) {
-      setQuery(
-        id
-          .split("/")
-          .at(-1)!
-          .replace(/^function:/, ""),
-      );
+      setQuery("");
       setPanel("index");
     } else setPanel("record");
     setError("");
@@ -236,67 +234,12 @@ export function WebsiteView({
       </div>
       {b ? (
         <>
-          {[
-            [
-              "Company profile",
-              "Identity",
-              b.records.filter((r) => r.kind === "Company"),
-            ],
-            [
-              "Operations",
-              "Offerings & locations",
-              b.records.filter(
-                (r) => r.kind === "Offering" || r.kind === "Location",
-              ),
-            ],
-            [
-              "Knowledge",
-              "Company facts",
-              b.records.filter((r) => r.kind === "Fact"),
-            ],
-            [
-              "Marketing and sales",
-              "Ideal customer profiles",
-              b.records.filter((r) => r.kind === "ICP"),
-            ],
-          ].map(([fn, col, rows]) => {
-            const matches = (rows as WebsiteBrain["records"]).filter(
-              (r) =>
-                filter(recordTitle(r)) ||
-                filter(r.label) ||
-                Boolean(r.catalogPath?.some(filter)),
-            );
-            if (!matches.length) return null;
-            return (
-              <section key={String(fn)} className="sheet-section">
-                <h3>{String(fn)}</h3>
-                <div className="index-collection">
-                  <LayersIcon />
-                  {String(col)}
-                </div>
-                {matches.map((r) => (
-                  <button
-                    className={
-                      "sheet-row" + (selected === r.id ? " chosen" : "")
-                    }
-                    key={r.id}
-                    onClick={() => select(r.id)}
-                  >
-                    <FileTextIcon />
-                    <span>
-                      {recordTitle(r)}
-                      <small>
-                        {r.catalogPath
-                          ? r.catalogPath.slice(0, 3).join(" / ")
-                          : r.label}
-                      </small>
-                    </span>
-                    <ChevronRightIcon />
-                  </button>
-                ))}
-              </section>
-            );
-          })}
+          <KnowledgeTree
+            branches={branches}
+            selected={selected}
+            query={query}
+            onSelect={select}
+          />
           <section className="sheet-section">
             <h3>Website sources</h3>
             {b.pages
@@ -449,7 +392,7 @@ export function WebsiteView({
           }
         />
         <Graph
-          dynamicLayout
+          companyIcon={b ? companyIcon(b) : undefined}
           nodes={map.nodes}
           edges={map.edges}
           selected={selected}

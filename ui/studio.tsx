@@ -32,28 +32,6 @@ const navigation = [
   { id: "questions", label: "Questions", icon: QuestionMarkCircledIcon },
   { id: "apps", label: "Apps", icon: Component1Icon },
 ] as const;
-export function Mark() {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      width="28"
-      height="28"
-      aria-hidden="true"
-      fill="none"
-    >
-      <rect width="32" height="32" rx="8" fill="currentColor" />
-      <g
-        stroke="var(--panel)"
-        strokeWidth="2.15"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M8 9v10l8 5 8-5V9M12 11.5v5.8l4 2.4 4-2.4v-5.8" />
-        <path d="m8 9 4-2.4m8 0L24 9" />
-      </g>
-    </svg>
-  );
-}
 export function useAppearance() {
   const [mode, set] = useState("System"),
     [shade, setShade] = useState("light");
@@ -166,8 +144,7 @@ export function Studio({
           <HamburgerMenuIcon />
         </button>
         <a href={homeHref} aria-label="UPBI home" className="studio-brand">
-          <Mark />
-          <b>UPBI</b>
+          UPBI
         </a>
         <span className="brand-split">/</span>
         <div className="company-picker" ref={ref}>

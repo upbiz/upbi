@@ -16,24 +16,18 @@ export function graphModel(w: Workspace) {
     evidence = proof?.evidence.id;
   const nodes: GraphNode[] = [],
     edges: GraphEdge[] = [];
-  function n(id: string, label: string, x: number, y: number, kind: string) {
-    nodes.push({ id, label, x, y, kind });
+  function n(id: string, label: string, kind: string) {
+    nodes.push({ id, label, kind });
   }
   function edge(from: string, to: string, label?: string) {
     edges.push({ from, to, label });
   }
-  function leaves(
-    parent: string,
-    points: [number, number, string][],
-    kind: string,
-  ) {
-    points.forEach(([x, y, hint], i) => {
+  function leaves(parent: string, fields: string[], kind: string) {
+    fields.forEach((hint, i) => {
       const id = parent + "-field-" + i;
       nodes.push({
         id,
         label: "",
-        x,
-        y,
         kind: "field",
         family: kind,
         parentNode: parent,
@@ -42,19 +36,19 @@ export function graphModel(w: Workspace) {
       edge(parent, id);
     });
   }
-  n(business.id, business.name.replace(/ Coffee$/, ""), 305, 70, "company");
-  n(offer.id, offer.name.replace(" Break", "\nBreak"), 148, 213, "offer");
-  n(location.id, location.name, 354, 193, "place");
-  n(market.id, presentation?.title ?? "Order eligibility", 346, 322, "rule");
+  n(business.id, business.name, "company");
+  n(offer.id, offer.name.replace(" Break", "\nBreak"), "offer");
+  n(location.id, location.name, "place");
+  n(market.id, presentation?.title ?? "Order eligibility", "rule");
   if (excluded) {
-    n(excluded.id, excluded.name, 208, 465, "place");
+    n(excluded.id, excluded.name, "place");
     edge(offer.id, excluded.id, "Excluded");
   }
-  n(audience.id, "Audience", 522, 93, "attribute");
-  n(copy.id, "Approved\nmessage", 555, 221, "attribute");
-  n(pickup.id, "Pickup\ninstruction", 545, 364, "attribute");
+  n(audience.id, "Audience", "attribute");
+  n(copy.id, "Approved\nmessage", "attribute");
+  n(pickup.id, "Pickup\ninstruction", "attribute");
   if (evidence) {
-    n(evidence, "Evidence", 459, 471, "evidence");
+    n(evidence, "Evidence", "evidence");
     edge(market.id, evidence);
   }
   edge(business.id, offer.id);
@@ -67,69 +61,34 @@ export function graphModel(w: Workspace) {
   edge(offer.id, copy.id);
   leaves(
     business.id,
-    [
-      [255, 14, "Display name"],
-      [337, 0, "Operating locations"],
-      [397, 39, "Offerings"],
-    ],
+    ["Display name", "Operating locations", "Offerings"],
     "company",
   );
   leaves(
     offer.id,
     [
-      [33, 174, "Offering name"],
-      [71, 122, "Approved message"],
-      [37, 254, "Intended audience"],
-      [90, 286, "Linked records"],
-      [162, 88, "Locations"],
+      "Offering name",
+      "Approved message",
+      "Intended audience",
+      "Linked records",
+      "Locations",
     ],
     "offer",
   );
-  leaves(
-    audience.id,
-    [
-      [478, 81, "Offering"],
-      [543, 33, "Intended audience"],
-      [581, 53, "Source"],
-    ],
-    "attribute",
-  );
-  leaves(
-    copy.id,
-    [
-      [588, 154, "Approved message"],
-      [624, 198, "Source"],
-    ],
-    "attribute",
-  );
+  leaves(audience.id, ["Offering", "Intended audience", "Source"], "attribute");
+  leaves(copy.id, ["Approved message", "Source"], "attribute");
   leaves(
     pickup.id,
-    [
-      [583, 327, "Applies before local time"],
-      [592, 411, "Linked records"],
-      [568, 445, "Source"],
-    ],
+    ["Applies before local time", "Linked records", "Source"],
     "attribute",
   );
   if (excluded)
     leaves(
       excluded.id,
-      [
-        [90, 403, "Location name"],
-        [42, 390, "Operating locations"],
-        [61, 466, "Excluded"],
-      ],
+      ["Location name", "Operating locations", "Excluded"],
       "place",
     );
-  if (evidence)
-    leaves(
-      evidence,
-      [
-        [500, 428, "Submitted by"],
-        [507, 500, "Source"],
-      ],
-      "evidence",
-    );
+  if (evidence) leaves(evidence, ["Submitted by", "Source"], "evidence");
   return {
     nodes,
     presentation,

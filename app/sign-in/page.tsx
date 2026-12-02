@@ -27,7 +27,7 @@ export default async function SignIn({
     <main className="identity-page">
       <div className="identity-top">
         <Link href="/" className="identity-brand">
-          <img src="/icon.svg" alt="" width="28" height="28" /> UPBI
+          UPBI
         </Link>
       </div>
       <section className="identity-panel">
