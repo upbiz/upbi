@@ -17,6 +17,8 @@ pnpm start --port 4386
 
 Open the [local welcome page](http://127.0.0.1:4386/welcome) or [public demo on localhost](http://127.0.0.1:4386/demo). The setup creates an isolated, password-protected PostgreSQL cluster under `.local/database`, listens on loopback port 55487, and writes `.env.local`. Running it again reuses the cluster and checks its migrations. To stop the app, press Ctrl+C. To stop the local database, run `pg_ctl stop -D .local/database` with the same PostgreSQL installation.
 
+The workspace demo simulates website scans, source imports, and assistant sessions for Harbor & Pine Floral and Relayboard. Site administrators can edit or create demos under **Site administration → Demo workspaces**. Save a draft to preview it in the same workspace, then publish it to the demo picker. [Demo JSON v1](docs/demo-workspaces.md) · [Daybreak order walkthrough](https://upbi.dev/demo/orders)
+
 ## Run your own workspace
 
 1. Choose your installation's public HTTPS origin and provision a PostgreSQL database. For a new checkout using an existing database, copy `.env.example` to `.env.local` or set the equivalent server environment. Set `DATABASE_URL`, `UPBI_BASE_URL`, `UPBI_DEMO=0`, and `UPBI_REQUIRE_SIGNIN=1`. If you started with the local demo, edit its existing `.env.local` to retain its database credentials.

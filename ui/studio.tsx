@@ -92,6 +92,9 @@ export function Studio({
   onPanel,
   onFind,
   onNew,
+  onCompany,
+  exampleHref = "/?fresh=1",
+  homeHref = "/",
   appearance,
   children,
   drawer,
@@ -104,6 +107,9 @@ export function Studio({
   onPanel: (p: Panel) => void;
   onFind: () => void;
   onNew: () => void;
+  onCompany?: (id: string) => void;
+  exampleHref?: string;
+  homeHref?: string;
   appearance: ReturnType<typeof useAppearance>;
   children: ReactNode;
   drawer?: ReactNode;
@@ -159,7 +165,7 @@ export function Studio({
         >
           <HamburgerMenuIcon />
         </button>
-        <a href="/" aria-label="UPBI home" className="studio-brand">
+        <a href={homeHref} aria-label="UPBI home" className="studio-brand">
           <Mark />
           <b>UPBI</b>
         </a>
@@ -175,12 +181,25 @@ export function Studio({
           </button>
           {menu && (
             <div className="company-menu">
-              {companies.map((c) => (
-                <a key={c.id} href={"/?company=" + encodeURIComponent(c.id)}>
-                  <ActivityLogIcon />
-                  {c.name}
-                </a>
-              ))}
+              {companies.map((c) =>
+                onCompany ? (
+                  <button
+                    key={c.id}
+                    onClick={() => {
+                      setMenu(false);
+                      onCompany(c.id);
+                    }}
+                  >
+                    <ActivityLogIcon />
+                    {c.name}
+                  </button>
+                ) : (
+                  <a key={c.id} href={"/?company=" + encodeURIComponent(c.id)}>
+                    <ActivityLogIcon />
+                    {c.name}
+                  </a>
+                ),
+              )}
               <button
                 onClick={() => {
                   setMenu(false);
@@ -190,7 +209,7 @@ export function Studio({
                 <PlusIcon />
                 New company
               </button>
-              <a href="/?fresh=1">
+              <a href={exampleHref}>
                 <BlendingModeIcon />
                 Example brains
               </a>
@@ -380,9 +399,14 @@ export function Modal({
 export function NewCompany({
   onClose,
   onStart,
+  simulation,
 }: {
   onClose: () => void;
   onStart?: (b: WebsiteBrain) => void;
+  simulation?: {
+    samples: readonly { name: string; website: string; category: string }[];
+    onScan: (website: string) => void;
+  };
 }) {
   const [manual, setManual] = useState(false),
     [value, setValue] = useState(""),
@@ -399,10 +423,36 @@ export function NewCompany({
         {manual ? <FileTextIcon /> : <GlobeIcon />}
       </div>
       <h1>New company</h1>
+      {simulation && (
+        <div className="demo-presets" aria-label="Sample businesses">
+          {simulation.samples.map((sample) => (
+            <button
+              type="button"
+              key={sample.website}
+              aria-pressed={value === sample.website}
+              onClick={() => {
+                setValue(sample.website);
+                setError("");
+              }}
+            >
+              <strong>{sample.name}</strong>
+              <small>{sample.category}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <form
         onSubmit={async (e) => {
           e.preventDefault();
           if (busy) return;
+          if (simulation) {
+            try {
+              simulation.onScan(value.trim());
+            } catch (err) {
+              setError((err as Error).message);
+            }
+            return;
+          }
           setBusy(true);
           setError("");
           try {
@@ -462,19 +512,22 @@ export function NewCompany({
         </button>
       </form>
       <div className="modal-foot">
-        <button
-          className="text-button"
-          disabled={busy}
-          onClick={() => {
-            setManual(!manual);
-            setValue("");
-            setError("");
-          }}
-        >
-          {manual ? "Use a website" : "Enter company manually"}
-        </button>
-        <a href="/?fresh=1">
-          Example brains <ArrowTopRightIcon />
+        {!simulation && (
+          <button
+            className="text-button"
+            disabled={busy}
+            onClick={() => {
+              setManual(!manual);
+              setValue("");
+              setError("");
+            }}
+          >
+            {manual ? "Use a website" : "Enter company manually"}
+          </button>
+        )}
+        {simulation && <span>Simulated scan · Sample sites only</span>}
+        <a href={simulation ? "/demo/orders" : "/?fresh=1"}>
+          {simulation ? "Order demo" : "Example brains"} <ArrowTopRightIcon />
         </a>
       </div>
     </Modal>

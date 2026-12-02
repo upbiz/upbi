@@ -80,8 +80,10 @@ export function WebsiteView({
   const appearance = useAppearance(),
     map = useMemo(
       () =>
-        b ? websiteGraph(b) : { nodes: exampleNodes, edges: exampleEdges },
-      [b],
+        b
+          ? websiteGraph(b, selected)
+          : { nodes: exampleNodes, edges: exampleEdges },
+      [b, selected],
     );
   const pending =
       b?.pages.filter((p) => p.status === "queued" || p.status === "reading")
@@ -94,7 +96,15 @@ export function WebsiteView({
     observeScan = assistantMode || (b ? !canRunWebsiteScan(b.role) : false);
   const select = (id: string) => {
     setSelected(id);
-    setPanel("record");
+    if (id.startsWith("function:")) {
+      setQuery(
+        id
+          .split("/")
+          .at(-1)!
+          .replace(/^function:/, ""),
+      );
+      setPanel("index");
+    } else setPanel("record");
     setError("");
   };
   const navigate = (p: Panel) => {
@@ -244,7 +254,10 @@ export function WebsiteView({
             ],
           ].map(([fn, col, rows]) => {
             const matches = (rows as WebsiteBrain["records"]).filter(
-              (r) => filter(recordTitle(r)) || filter(r.label),
+              (r) =>
+                filter(recordTitle(r)) ||
+                filter(r.label) ||
+                Boolean(r.catalogPath?.some(filter)),
             );
             if (!matches.length) return null;
             return (
@@ -265,7 +278,11 @@ export function WebsiteView({
                     <FileTextIcon />
                     <span>
                       {recordTitle(r)}
-                      <small>{r.label}</small>
+                      <small>
+                        {r.catalogPath
+                          ? r.catalogPath.slice(0, 3).join(" / ")
+                          : r.label}
+                      </small>
                     </span>
                     <ChevronRightIcon />
                   </button>
@@ -386,7 +403,9 @@ export function WebsiteView({
             : "Scan partially complete"
           : b.pages.length
             ? "Scan complete"
-            : "Manual entry";
+            : b.records.some((r) => r.catalogPath)
+              ? "Shared demo imported"
+              : "Manual entry";
   return (
     <Studio
       name={b?.name ?? "Company brains"}
@@ -433,6 +452,17 @@ export function WebsiteView({
         />
         {b && (
           <div className="workspace-shortcuts">
+            {selected !== b.id && b.records.some((r) => r.catalogPath) && (
+              <button
+                className="text-button"
+                onClick={() => {
+                  setSelected(b.id);
+                  navigate("graph");
+                }}
+              >
+                Full graph
+              </button>
+            )}
             <a href={"/workspace/" + b.id}>Workspace settings</a>
             {assistantMode && scanning && b.role === "owner" && (
               <a href={"/workspace/" + b.id + "#scan"}>

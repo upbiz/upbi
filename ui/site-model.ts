@@ -1,13 +1,32 @@
 import type { WebsiteBrain, WebRecord } from "@/server/website/types";
 import type { GraphEdge, GraphNode } from "./graph";
 import sample from "@/docs/contract/examples/daybreak-support.json";
+import { demoGraph, demoIndex } from "./demo-graph";
 export const recordTitle = (r: WebRecord) =>
   r.kind === "Company" || r.kind === "Offering" || r.kind === "Location"
     ? r.value || r.label
     : r.label;
 const short = (s: string, max = 36) =>
   s.length > max ? s.slice(0, max - 1).trimEnd() + "…" : s;
-export function websiteGraph(b: WebsiteBrain) {
+export function websiteGraph(b: WebsiteBrain, selected = "") {
+  if (b.records.some((record) => record.catalogPath)) {
+    const fields = b.records
+      .filter((record) => record.id !== b.id)
+      .map((record) => ({
+        id: record.id,
+        label: record.label,
+        value: record.value,
+        path:
+          record.catalogPath ??
+          ([
+            "Workspace records",
+            "Other knowledge",
+            "Additional records",
+            record.label,
+          ] as const),
+      }));
+    return demoGraph(b.name, demoIndex(fields), selected, b.id);
+  }
   const nodes: GraphNode[] = [
       { id: b.id, label: short(b.name), x: 0, y: 0, kind: "company" },
     ],

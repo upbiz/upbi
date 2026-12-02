@@ -12,6 +12,7 @@ export type WebRecord = {
   id: string;
   kind: string;
   label: string;
+  catalogPath?: readonly [string, string, string, string];
   value: string;
   approved: boolean;
   revision: number;

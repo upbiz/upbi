@@ -1,0 +1,121 @@
+.demo-admin {
+  max-width: 1160px;
+  padding: clamp(18px, 4vw, 55px);
+  margin-inline: auto;
+}
+.demo-admin-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.demo-admin-heading h1 {
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+}
+.demo-admin-heading h2 {
+  font-size: 1.25rem;
+}
+.demo-admin-heading small,
+.demo-admin-heading div > a {
+  color: var(--muted);
+}
+.demo-admin-layout {
+  display: grid;
+  grid-template-columns: minmax(175px, 1fr) minmax(0, 3fr);
+  gap: 18px;
+}
+.demo-admin-layout aside {
+  min-width: 0;
+}
+.demo-admin-layout aside ul {
+  list-style: none;
+  padding: 0;
+}
+.demo-admin-layout aside li button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+.demo-admin-layout aside li button[aria-current],
+.demo-admin-layout aside li button:hover {
+  background: var(--panel);
+  border-color: var(--line);
+}
+.demo-admin-layout aside li small {
+  display: block;
+  color: var(--muted);
+}
+.demo-admin-document {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  padding: clamp(12px, 2.5vw, 26px);
+  display: grid;
+  gap: 14px;
+}
+.demo-admin-document label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.83rem;
+}
+.demo-admin-basics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.demo-admin-document :is(input, textarea, select) {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--ink);
+}
+.demo-admin-json {
+  padding-block: 8px;
+  border-block: 1px solid var(--line);
+}
+.demo-admin-json summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding-block: 0.3rem;
+}
+.demo-share-list {
+  list-style: none;
+  padding: 0;
+}
+.demo-share-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 0.25rem;
+}
+.demo-admin-json .set-actions {
+  margin-block: 0.5rem;
+}
+.demo-admin-json textarea {
+  font-family: ui-monospace, monospace;
+  font-size: 0.79rem;
+}
+.demo-admin-error {
+  color: var(--danger, #b04536);
+  font-size: 0.84rem;
+}
+@media (max-width: 650px) {
+  .demo-admin-layout,
+  .demo-admin-basics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -11,6 +11,7 @@ import {
   type Brain,
 } from "../common";
 import { evidence } from "../ingestion";
+import { findCatalogField } from "../catalog";
 import { activeGrants } from "../permissions";
 import { siteKey, compact, type Candidate, type WebsitePage } from "./extract";
 import { webUrl, readWebsitePage } from "./fetch";
@@ -244,6 +245,9 @@ export async function snapshot(
         id: r.id,
         kind: r.kind,
         label: r.label,
+        catalogPath: r.natural_key.startsWith("demo:")
+          ? findCatalogField(r.natural_key.slice(5))?.path
+          : undefined,
         value,
         approved: approvedRead,
         revision: owner || approvedRead ? r.revision : 0,
