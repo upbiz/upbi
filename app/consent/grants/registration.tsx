@@ -40,6 +40,23 @@ export function Registration({
         }
         readOnly={kind === "Reference CLI"}
       />
+      {kind === "ChatGPT" && (
+        <>
+          <label htmlFor="registration-method">Registration</label>
+          <select
+            name="registration"
+            id="registration-method"
+            defaultValue="confidential"
+          >
+            <option value="confidential">
+              Private connector · client secret and PKCE
+            </option>
+            <option value="portable">
+              Portable plugin · public client and PKCE
+            </option>
+          </select>
+        </>
+      )}
       <button className="id-button" disabled={busy}>
         Create OAuth client
       </button>

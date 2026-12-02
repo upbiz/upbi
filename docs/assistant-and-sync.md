@@ -41,6 +41,8 @@ Manual workspaces can use a public website as a scan source. Starting from the w
 
 A host may initialize MCP and discover public tool descriptions before sign-in. Each description identifies the OAuth scopes needed to call the tool. Every tool call requires an active grant. An authenticated client sees the tools available to its grant. A revoked bearer receives HTTP 401 even when listing tools. In ChatGPT’s advanced OAuth settings, choose a user-defined client and `client_secret_post` for the registered client secret.
 
+For a portable ChatGPT plugin, choose **Portable plugin · public client and PKCE** when registering the callback in UPBI. Configure the plugin with its public client ID, token endpoint method `none`, and the installation’s HTTPS MCP URL. The host exchanges the code using S256 PKCE. Each owner selects their company records, allowed operations, and expiry at sign-in.
+
 The tool families are available through MCP. An HTTP integration with the same resource-bound UPBI token can call `POST /api/v1/assistant/{tool}` with the tool arguments as a JSON object. Discover the published field definitions without credentials at `GET /api/v1/catalog`. Use a stable `requestId` of 8–128 characters on each write and reuse it when retrying the same operation with identical arguments.
 
 | Task | Tools | Permissions |

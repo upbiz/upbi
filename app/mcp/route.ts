@@ -79,7 +79,14 @@ export async function POST(req: Request) {
       parsedBody: message,
     });
   } catch (e) {
-    const res = problem(e);
+    // A host may probe the resource with an empty POST before sending valid MCP.
+    const res = problem(
+      !req.headers.has("authorization") &&
+        e instanceof HttpError &&
+        e.status === 400
+        ? invalid()
+        : e,
+    );
     if (res.status === 401)
       res.headers.set(
         "WWW-Authenticate",

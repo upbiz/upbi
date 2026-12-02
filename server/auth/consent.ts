@@ -235,6 +235,7 @@ export async function registerAssistant(
   headers: Headers,
   name: string,
   callback: string,
+  portable = false,
 ) {
   const owner = await userSession(headers);
   const native = name === "Reference CLI";
@@ -254,7 +255,10 @@ export async function registerAssistant(
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
         application_type: native ? "native" : "web",
-        token_endpoint_auth_method: native ? "none" : "client_secret_post",
+        token_endpoint_auth_method:
+          native || (name === "ChatGPT" && portable)
+            ? "none"
+            : "client_secret_post",
         scope: ["offline_access", ...Object.keys(capabilities)].join(" "),
         require_pkce: true,
       },

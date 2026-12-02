@@ -134,6 +134,12 @@ async function main() {
       body: "{}",
     });
     assert.equal(challenge.status, 401);
+    const emptyProbe = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "",
+    });
+    assert.equal(emptyProbe.status, 401);
     assert.ok(
       challenge.headers
         .get("www-authenticate")
@@ -209,6 +215,24 @@ async function main() {
         true,
       );
     });
+    const chatgptCallback =
+      "https://chatgpt.com/connector_platform_oauth_redirect";
+    const portable = await registerAssistant(
+      ownerHeaders,
+      "ChatGPT",
+      chatgptCallback,
+      true,
+    );
+    assert.equal(portable.token_endpoint_auth_method, "none");
+    assert.ok(!portable.client_secret);
+    assert.deepEqual(portable.redirect_uris, [chatgptCallback]);
+    const confidential = await registerAssistant(
+      ownerHeaders,
+      "ChatGPT",
+      chatgptCallback,
+    );
+    assert.equal(confidential.token_endpoint_auth_method, "client_secret_post");
+    assert.ok(confidential.client_secret);
     const first = await registerAssistant(
       ownerHeaders,
       "Reference CLI",

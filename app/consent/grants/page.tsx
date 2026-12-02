@@ -39,6 +39,7 @@ export default async function Grants() {
         await headers(),
         String(form.get("name")),
         String(form.get("callback")),
+        form.get("registration") === "portable",
       );
       return {
         id: result.client_id as string,
