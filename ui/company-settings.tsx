@@ -1951,6 +1951,9 @@ export function CompanySettings({
           <a href={"/workspace/" + encodeURIComponent(brain) + "/billing"}>
             <ReaderIcon /> Billing and usage
           </a>
+          <a href={"/workspace/" + encodeURIComponent(brain) + "/sources"}>
+            <Link2Icon /> Source connections
+          </a>
         </nav>
         <a className="set-grants-link" href="/consent/grants">
           <Share1Icon />

@@ -1,0 +1,28 @@
+# Google Drive and HubSpot sources
+
+In a claimed company brain, open **Source connections** as the owner. Connect the account, import, and open a finding from **Awaiting review**. New imported records are pending. The review drawer shows the source and lets the owner decide which app grants, if any, receive the approved fact. A reimport proposes changed content under the same record ID. If the owner corrected that record while a proposal was pending, the stale proposal can be dismissed and reviewed again against the current record.
+
+Connecting a source authorizes ingestion into UPBI. The existing **App access** flow controls release to apps and assistants, including MCP. Imported evidence uses restricted visibility. Disconnecting clears the stored credentials and stops future imports through UPBI. Previously imported records remain reviewable. Revoke the UPBI app from the provider account to withdraw its authorization there too.
+
+## Installation
+
+Use the same setup on Cloud or self-hosted. Set a stable `UPBI_BASE_URL` and `BETTER_AUTH_SECRET`, then run `pnpm db:migrate`. Register each callback using the application's exact origin. Configure secrets in the server environment and restart or redeploy. Changing `BETTER_AUTH_SECRET` requires existing source accounts to reconnect.
+
+### Google Drive
+
+1. Enable **Google Drive API** and **Google Picker API** in the same Google Cloud project. Set up the OAuth consent screen and add test users if the app is in testing.
+2. Register a web OAuth client with the UPBI origin and redirect URI `https://your-upbi.example/api/source-connections/drive/callback`. Set `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET`. The connector requests `https://www.googleapis.com/auth/drive.file` so an owner chooses which files to share with the app.
+3. Set `GOOGLE_DRIVE_APP_ID` to the Cloud project number. Set `GOOGLE_DRIVE_PICKER_KEY` to a browser API key restricted to **Google Picker API** and your site's HTTP referrers.
+
+An owner can select up to 10 supported files per import. UPBI reads Google Docs as plain text, the first sheet of a Google Sheet as CSV, and text, Markdown, and CSV uploads as text. The finding stores a bounded preview with evidence and a file link. The connector uses this access to read selected files.
+
+[Google Picker web setup](https://developers.google.com/workspace/drive/picker/guides/web-picker) · [Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
+
+### HubSpot
+
+1. Register an OAuth app and a test account or permitted installation. Add `https://your-upbi.example/api/source-connections/hubspot/callback` as the redirect URI.
+2. In the app's required scopes, configure `oauth`, `crm.objects.companies.read`, and `crm.objects.deals.read`. Set `HUBSPOT_CLIENT_ID` and `HUBSPOT_CLIENT_SECRET` from the OAuth registration.
+
+An owner can import the first 50 companies and first 50 deals on demand. Only the requested properties and deal-to-company associations are imported. An association creates a graph link when both endpoints have been imported. Repeat the import to pick up changes from the same CRM account.
+
+[HubSpot OAuth setup](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/oauth/working-with-oauth)

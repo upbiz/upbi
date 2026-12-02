@@ -161,6 +161,15 @@ export async function reviewFinding(
         "already_reviewed",
         "This suggestion has already been reviewed.",
       );
+    if (
+      proposal?.connector_base_revision != null &&
+      proposal.connector_base_revision !== record.revision
+    )
+      throw new HttpError(
+        409,
+        "stale_revision",
+        "The record changed after import. Review the current value and propose a fresh correction.",
+      );
   }
   let value: string, source: string, finding: string;
   if (proposal) {

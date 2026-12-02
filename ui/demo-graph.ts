@@ -1,6 +1,6 @@
 import type { GraphEdge, GraphNode } from "./graph";
 import type { DemoDefinition, DemoField } from "./demo-schema";
-import { arrangeGraph, graphSeed } from "./graph-layout";
+import { graphSeed } from "./graph-layout";
 type GraphField = Pick<DemoField, "id" | "label" | "path" | "value">;
 
 export type Branch = {
@@ -224,7 +224,7 @@ export function demoGraph(
       revealWith: [link.from, link.to],
     });
   }
-  return { nodes: arrangeGraph(nodes, edges), edges };
+  return { nodes, edges };
 }
 
 export function shownGraph(

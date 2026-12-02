@@ -461,6 +461,7 @@ export function DemoWorkspace({
           />
           {business ? (
             <Graph
+              dynamicLayout
               {...graph}
               selected={selected}
               onSelect={select}

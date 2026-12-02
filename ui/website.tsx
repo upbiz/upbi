@@ -53,11 +53,13 @@ const labels: Record<Panel, string> = {
 };
 export function WebsiteView({
   initial = null,
+  initialRecord,
   openNew = false,
   sampleConsent,
   companies = [],
 }: {
   initial?: WebsiteBrain | null;
+  initialRecord?: string;
   openNew?: boolean;
   sampleConsent?: ReactNode;
   companies?: { id: string; name: string }[];
@@ -65,8 +67,8 @@ export function WebsiteView({
   const [b, setBrain] = useState(initial),
     [creating, setCreating] = useState(openNew),
     [consent, setConsent] = useState(Boolean(sampleConsent)),
-    [panel, setPanel] = useState<Panel>("graph");
-  const [selected, setSelected] = useState(initial?.id ?? ""),
+    [panel, setPanel] = useState<Panel>(initialRecord ? "record" : "graph");
+  const [selected, setSelected] = useState(initialRecord ?? initial?.id ?? ""),
     [query, setQuery] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -442,6 +444,7 @@ export function WebsiteView({
           }
         />
         <Graph
+          dynamicLayout
           nodes={map.nodes}
           edges={map.edges}
           selected={selected}
@@ -464,6 +467,9 @@ export function WebsiteView({
               </button>
             )}
             <a href={"/workspace/" + b.id}>Workspace settings</a>
+            {b.role === "owner" && (
+              <a href={"/workspace/" + b.id + "/sources"}>Connect a source</a>
+            )}
             {assistantMode && scanning && b.role === "owner" && (
               <a href={"/workspace/" + b.id + "#scan"}>
                 Continue with an assistant

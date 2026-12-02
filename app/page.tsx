@@ -25,6 +25,7 @@ export default async function Home({
     new?: string;
     fresh?: string;
     business?: string;
+    record?: string;
   }>;
 }) {
   const q = await searchParams,
@@ -58,7 +59,13 @@ export default async function Home({
   if (id && principal && (user || process.env.UPBI_REQUIRE_SIGNIN !== "1")) {
     try {
       const b = await transaction((db) => snapshot(db, id, principal), true);
-      return <WebsiteView initial={b} openNew={q.new === "1"} />;
+      return (
+        <WebsiteView
+          initial={b}
+          openNew={q.new === "1"}
+          initialRecord={b.records.find((record) => record.id === q.record)?.id}
+        />
+      );
     } catch (e) {
       if (!(e instanceof HttpError) || e.status !== 404) throw e;
       if (q.company) notFound();

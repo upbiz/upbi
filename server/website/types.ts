@@ -48,6 +48,7 @@ export type WebsiteBrain = {
   scanMode: "assistant" | "shared" | "upbi";
   pages: WebPage[];
   records: WebRecord[];
+  sourceRelationships?: { from: string; to: string; label: string }[];
   questionId: string;
   deferred: boolean;
   companies: { id: string; name: string }[];

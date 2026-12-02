@@ -44,6 +44,8 @@ Request an OpenAI website OAuth client for the installation's exact callback, su
 
 To use **ChatGPT or Claude as a connected assistant**, an owner can sign in to UPBI with any configured method. Register the assistant under `/consent/grants`, connect it to your HTTPS `/mcp` endpoint, and approve the selected workspace, permissions, records, and expiry. Enable `UPBI_MCP_WRITES=1` when you want assistants to submit updates for review. [Connect an assistant](docs/assistant-and-sync.md#connect-chatgpt-or-claude)
 
+To import from **Google Drive** or **HubSpot**, configure the provider and open **Source connections** in a claimed workspace. Imports create findings for the owner to review. [Source connection setup](docs/source-connections.md)
+
 ## Explore the contract
 
 | Resource | What it covers |

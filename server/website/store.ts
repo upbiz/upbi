@@ -196,7 +196,7 @@ export async function snapshot(
   ).rows as WebPage[];
   const finds = (
     await db.query(
-      `SELECT f.id,f.record_id,f.value,f.status,s.label AS source,s.excerpt,p.url,
+      `SELECT f.id,f.record_id,f.value,f.status,s.label AS source,s.excerpt,coalesce(p.url,f.connector_url) AS url,
       CASE WHEN f.actor IS NULL THEN 'Website' WHEN f.actor=$2 THEN 'You' ELSE 'Contributor' END AS author,f.observed_at
     FROM website_findings f JOIN sources s ON s.brain=f.brain AND s.id=f.source_id AND s.active
     LEFT JOIN website_pages p ON p.brain=f.brain AND p.id=f.page_id
@@ -247,7 +247,17 @@ export async function snapshot(
         label: r.label,
         catalogPath: r.natural_key.startsWith("demo:")
           ? findCatalogField(r.natural_key.slice(5))?.path
-          : undefined,
+          : r.natural_key.startsWith("source:") &&
+              rows.some((row) => row.natural_key.startsWith("demo:"))
+            ? [
+                "Connected sources",
+                r.natural_key.startsWith("source:drive:")
+                  ? "Google Drive"
+                  : "HubSpot",
+                r.label,
+                r.label,
+              ]
+            : undefined,
         value,
         approved: approvedRead,
         revision: owner || approvedRead ? r.revision : 0,
@@ -290,6 +300,15 @@ export async function snapshot(
       )
     ).rowCount === 1;
   const contact = rows.find((r) => r.natural_key === "contact")?.id;
+  const sourceRelationships = owner
+    ? (
+        await db.query<{ from: string; to: string; label: string }>(
+          `SELECT from_id AS "from",to_id AS "to",'Associated in HubSpot' AS label
+      FROM source_connector_edges WHERE brain=$1 ORDER BY from_id,to_id`,
+          [brain],
+        )
+      ).rows
+    : [];
   return {
     id: brain,
     name: records.find((r) => r.id === brain)?.value || m.name,
@@ -302,6 +321,7 @@ export async function snapshot(
     deferred: owner && m.gap_deferred,
     pages,
     records,
+    sourceRelationships,
     questionId: records.some((r) => r.id === contact) ? contact : "",
     companies,
     grants,

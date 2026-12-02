@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import cytoscape, { type Core } from "cytoscape";
+import { arrangeGraph, nodeDiameter } from "./graph-layout";
 import {
   MagnifyingGlassIcon,
   TargetIcon,
@@ -16,6 +17,7 @@ export type GraphNode = {
   family?: string;
   parentNode?: string;
   hint?: string;
+  title?: string;
 };
 export type GraphEdge = {
   from: string;
@@ -32,6 +34,7 @@ export function Graph({
   onSelect,
   onFind,
   theme,
+  dynamicLayout = false,
   label = "Company knowledge graph",
 }: {
   nodes: GraphNode[];
@@ -40,14 +43,59 @@ export function Graph({
   onSelect: (id: string) => void;
   onFind: () => void;
   theme: string;
+  dynamicLayout?: boolean;
   label?: string;
 }) {
   const host = useRef<HTMLDivElement>(null),
     tooltip = useRef<HTMLSpanElement>(null),
     graph = useRef<Core | null>(null),
+    lastPositions = useRef(new Map<string, { x: number; y: number }>()),
+    lastTopology = useRef(""),
     cb = useRef(onSelect),
     auto = useRef(true);
   cb.current = onSelect;
+  function showLabels() {
+    const cy = graph.current;
+    if (!cy || !dynamicLayout) return;
+    cy.batch(() => cy.nodes().removeClass("label-hidden"));
+    const rank = (node: cytoscape.SingularElementArgument) =>
+      node.data("kind") === "company"
+        ? 10000
+        : node.hasClass("focus")
+          ? 1000
+          : (node as cytoscape.NodeSingular).degree();
+    const ordered = cy
+      .nodes()
+      .filter((n) => Boolean(n.data("label")))
+      .toArray()
+      .sort((a, b) => rank(b) - rank(a));
+    const used: { x1: number; y1: number; x2: number; y2: number }[] = [];
+    const bodies = cy.nodes().map((n) => ({
+      id: n.id(),
+      box: n.renderedBoundingBox({
+        includeLabels: false,
+        includeOverlays: false,
+      }),
+    }));
+    const intersects = (a: (typeof used)[number], b: (typeof used)[number]) =>
+      a.x1 < b.x2 + 2 && a.x2 + 2 > b.x1 && a.y1 < b.y2 + 2 && a.y2 + 2 > b.y1;
+    for (const node of ordered) {
+      const rect = node.renderedBoundingBox({
+        includeNodes: false,
+        includeLabels: true,
+        includeOverlays: false,
+      });
+      if (
+        node.data("kind") !== "company" &&
+        (used.some((label) => intersects(rect, label)) ||
+          bodies.some(
+            (body) => body.id !== node.id() && intersects(rect, body.box),
+          ))
+      )
+        node.addClass("label-hidden");
+      else used.push(rect);
+    }
+  }
   function fit(explicit = false) {
     const cy = graph.current;
     if (!cy || !cy.nodes().length) return;
@@ -67,6 +115,7 @@ export function Graph({
       const base = n.data("kind") === "company" ? 16 : 12;
       n.style("font-size", Math.max(base, 9 / cy.zoom()));
     });
+    showLabels();
   }
   useEffect(() => {
     if (!host.current) return;
@@ -116,6 +165,7 @@ export function Graph({
           },
         },
         { selector: 'node[kind="field"]', style: { opacity: 0.77 } },
+        { selector: ".label-hidden", style: { "text-opacity": 0 } },
         {
           selector: ".focus",
           style: {
@@ -185,6 +235,7 @@ export function Graph({
       auto.current = false;
       hideTooltip();
     });
+    cy.on("zoom", () => requestAnimationFrame(showLabels));
     cy.on("tap", "node", (e) =>
       cb.current(e.target.data("parentNode") || e.target.id()),
     );
@@ -192,7 +243,10 @@ export function Graph({
       e.target.connectedEdges().addClass("inspect");
       if (host.current) {
         host.current.style.cursor = "pointer";
-        const title = e.target.data("label") || e.target.data("tip");
+        const title =
+          e.target.data("title") ||
+          e.target.data("label") ||
+          e.target.data("tip");
         const tip = tooltip.current;
         if (title && tip) {
           const { x, y } = e.target.renderedPosition();
@@ -232,8 +286,30 @@ export function Graph({
       all = new Set<string>(),
       fresh: cytoscape.NodeSingular[] = [];
     const hadNodes = cy.nodes().length > 0;
+    const topology = JSON.stringify([
+      nodes.map(({ id, kind, label }) => [id, kind, Boolean(label)]),
+      edges.map(({ from, to, semantic }) => [from, to, Boolean(semantic)]),
+    ]);
+    const positioned = !dynamicLayout
+      ? nodes
+      : topology === lastTopology.current
+        ? nodes.map((node) => ({
+            ...node,
+            ...lastPositions.current.get(node.id),
+          }))
+        : arrangeGraph(nodes, edges, lastPositions.current);
+    lastTopology.current = topology;
+    lastPositions.current = new Map(
+      positioned.map((n) => [n.id, { x: n.x, y: n.y }]),
+    );
+    const movements: {
+      node: cytoscape.NodeSingular;
+      previous: { x: number; y: number };
+      next: { x: number; y: number };
+    }[] = [];
     cy.batch(() => {
-      for (const node of nodes) {
+      for (const node of positioned) {
+        const next = { x: dynamicLayout ? node.x * 1.3 : node.x, y: node.y };
         const color = css
           .getPropertyValue("--" + (node.family ?? node.kind))
           .trim();
@@ -242,29 +318,28 @@ export function Graph({
           label: node.label,
           kind: node.kind,
           tip: node.hint,
+          title: node.title,
           parentNode: node.parentNode,
           color,
-          size:
-            node.kind === "field"
-              ? 7
-              : node.kind === "company"
-                ? 33
-                : node.kind === "evidence"
-                  ? 12
-                  : node.kind === "rule"
-                    ? 20
-                    : 17,
+          size: nodeDiameter(node.kind),
         };
         all.add(node.id);
         const n = cy.getElementById(node.id);
         if (n.length) {
+          const previous = { ...n.position() };
           n.data(data);
-          n.position({ x: node.x, y: node.y });
+          n.position(next);
+          if (dynamicLayout && (previous.x !== next.x || previous.y !== next.y))
+            movements.push({
+              node: n as cytoscape.NodeSingular,
+              previous,
+              next,
+            });
         } else
           fresh.push(
             cy.add({
               data,
-              position: { x: node.x, y: node.y },
+              position: next,
             })[0] as cytoscape.NodeSingular,
           );
       }
@@ -288,11 +363,13 @@ export function Graph({
         .remove();
     });
     if (auto.current) fit();
-    if (
-      hadNodes &&
-      fresh.length &&
-      !matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+    let labelTimer: ReturnType<typeof setTimeout> | undefined;
+    if (hadNodes && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      for (const { node, previous, next } of movements) {
+        node.stop(true, false);
+        node.position(previous);
+        node.animate({ position: next }, { duration: 250 });
+      }
       for (const n of fresh) {
         const end = { ...n.position() },
           parent = n.neighborhood().nodes().first();
@@ -312,13 +389,17 @@ export function Graph({
           },
         );
       }
+      labelTimer = setTimeout(showLabels, 350);
     }
-  }, [nodes, edges, theme]);
+    if (!auto.current) showLabels();
+    return () => clearTimeout(labelTimer);
+  }, [nodes, edges, theme, dynamicLayout]);
   useEffect(() => {
     const cy = graph.current;
     if (cy) {
       cy.nodes().removeClass("focus");
       cy.getElementById(selected).addClass("focus");
+      showLabels();
     }
   }, [selected, nodes, theme]);
   const zoom = (m: number) => {

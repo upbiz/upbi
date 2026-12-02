@@ -1,0 +1,57 @@
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { actorForUser } from "@/server/auth/settings";
+import { HttpError } from "@/server/common";
+import { sourceSettings, sourcesPath } from "@/server/connections/oauth";
+import { transaction } from "@/server/db";
+import { currentUser } from "@/server/site-access";
+import { SettingsHeader } from "@/ui/company-settings";
+import { SourceConnections } from "@/ui/source-connections";
+import "@/ui/settings.css";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Source connections · UPBI" };
+
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ brain: string }>;
+  searchParams: Promise<{ connection?: string }>;
+}) {
+  const { brain } = await params;
+  const user = await currentUser(new Headers(await headers()));
+  if (!user)
+    redirect("/sign-in?returnTo=" + encodeURIComponent(sourcesPath(brain)));
+  const { sources, name, pending } = await transaction(async (db) => {
+    const sources = await sourceSettings(db, brain, actorForUser(user.id));
+    const { rows } = await db.query<{ name: string }>(
+      "SELECT name FROM brains WHERE id=$1",
+      [brain],
+    );
+    const pending = (
+      await db.query<{ id: string; label: string }>(
+        `SELECT w.id,w.label FROM website_records w JOIN website_findings f ON f.brain=w.brain AND f.record_id=w.id
+       JOIN sources s ON s.brain=f.brain AND s.id=f.source_id AND s.active
+       WHERE w.brain=$1 AND f.status='pending' AND f.connector_base_revision IS NOT NULL ORDER BY f.observed_at DESC,w.id`,
+        [brain],
+      )
+    ).rows;
+    return { sources, name: rows[0].name, pending };
+  }, true).catch((error: unknown) => {
+    if (error instanceof HttpError && error.status === 404) notFound();
+    throw error;
+  });
+  const { connection } = await searchParams;
+  return (
+    <div className="settings-app">
+      <SettingsHeader location={name} email={user.email} />
+      <SourceConnections
+        brain={brain}
+        initial={sources}
+        pending={pending}
+        returned={connection}
+      />
+    </div>
+  );
+}

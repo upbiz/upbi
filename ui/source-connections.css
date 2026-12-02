@@ -1,0 +1,70 @@
+.source-settings .settings-back,
+.source-info,
+.source-actions,
+.source-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.source-list {
+  display: grid;
+  gap: 12px;
+}
+.source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+.source-info {
+  align-items: flex-start;
+}
+.source-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  aspect-ratio: 1;
+  flex: none;
+  background: var(--subtle);
+  border-radius: 8px;
+}
+.source-info small {
+  display: block;
+}
+.source-info .source-state {
+  margin-top: 4px;
+}
+.source-actions,
+.source-footer {
+  flex-wrap: wrap;
+}
+.source-footer {
+  margin-top: 20px;
+  font-size: 0.875rem;
+}
+.source-review {
+  margin-top: 28px;
+}
+.source-review h2 {
+  margin-bottom: 8px;
+}
+.source-review h2 small {
+  margin-left: 6px;
+}
+.source-review a {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+.source-review a:hover {
+  color: var(--select);
+}

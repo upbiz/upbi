@@ -2,7 +2,7 @@ import type { WebsiteBrain, WebRecord } from "@/server/website/types";
 import type { GraphEdge, GraphNode } from "./graph";
 import sample from "@/docs/contract/examples/daybreak-support.json";
 import { demoGraph, demoIndex } from "./demo-graph";
-import { arrangeGraph, graphSeed } from "./graph-layout";
+import { graphSeed } from "./graph-layout";
 export const recordTitle = (r: WebRecord) =>
   r.kind === "Company" || r.kind === "Offering" || r.kind === "Location"
     ? r.value || r.label
@@ -26,12 +26,19 @@ export function websiteGraph(b: WebsiteBrain, selected = "") {
             record.label,
           ] as const),
       }));
-    return demoGraph(b.name, demoIndex(fields), selected, b.id);
+    return demoGraph(
+      b.name,
+      demoIndex(fields),
+      selected,
+      b.id,
+      b.sourceRelationships,
+    );
   }
   const nodes: GraphNode[] = [
       {
         id: b.id,
         label: short(b.name),
+        title: b.name,
         hint: b.name,
         x: 0,
         y: 0,
@@ -62,6 +69,7 @@ export function websiteGraph(b: WebsiteBrain, selected = "") {
     const node = {
       id: p.id,
       label: short(name),
+      title: name,
       hint: p.title,
       x: (parent?.x ?? 0) + delta.x,
       y: (parent?.y ?? 0) + delta.y,
@@ -87,6 +95,7 @@ export function websiteGraph(b: WebsiteBrain, selected = "") {
     nodes.push({
       id: r.id,
       label: short(recordTitle(r)),
+      title: recordTitle(r),
       hint: recordTitle(r),
       x: (source?.x ?? 45) + point.x,
       y: (source?.y ?? 0) + point.y,
@@ -117,7 +126,17 @@ export function websiteGraph(b: WebsiteBrain, selected = "") {
         semantic: true,
       });
   });
-  return { nodes: arrangeGraph(nodes, edges), edges };
+  const ids = new Set(nodes.map((node) => node.id));
+  for (const link of b.sourceRelationships ?? []) {
+    if (ids.has(link.from) && ids.has(link.to))
+      edges.push({
+        from: link.from,
+        to: link.to,
+        relation: link.label,
+        semantic: true,
+      });
+  }
+  return { nodes, edges };
 }
 const b = sample.business,
   o = sample.offerings[0],
