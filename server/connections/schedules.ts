@@ -54,6 +54,7 @@ export async function saveImportSchedule(
     ...(selection.kind === "hubspot-segment"
       ? { segment: selection.segmentId }
       : {}),
+    ...("resourceId" in selection ? { resource: selection.resourceId } : {}),
     ...("files" in selection
       ? { files: [...new Set(selection.files)].sort() }
       : {}),

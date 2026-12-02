@@ -3,14 +3,23 @@ import { useActionState, useState } from "react";
 type ClientDetails = { id?: string; secret?: string; error?: string };
 export function Registration({
   action,
+  initialAssistant = "ChatGPT",
+  endpoint,
 }: {
   action: (previous: ClientDetails, form: FormData) => Promise<ClientDetails>;
+  initialAssistant?: "Claude" | "ChatGPT";
+  endpoint?: string;
 }) {
   const [result, submit, busy] = useActionState(action, {});
-  const [kind, setKind] = useState("ChatGPT");
+  const [kind, setKind] = useState<string>(initialAssistant);
   return (
-    <form action={submit} className="id-form">
+    <form action={submit} className="id-form" id="register-assistant">
       <h2>Register an assistant</h2>
+      {endpoint && (
+        <label>
+          MCP server <input type="url" readOnly value={endpoint} />
+        </label>
+      )}
       <label htmlFor="client-name">Assistant</label>
       <select
         id="client-name"
@@ -22,6 +31,19 @@ export function Registration({
         <option>Claude</option>
         <option>Reference CLI</option>
       </select>
+      {kind !== "Reference CLI" && (
+        <a
+          href={
+            kind === "Claude"
+              ? "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp"
+              : "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"
+          }
+          target="_blank"
+          rel="noreferrer"
+        >
+          {kind} setup guide
+        </a>
+      )}
       <label htmlFor="client-callback">
         OAuth callback URL from the assistant
       </label>

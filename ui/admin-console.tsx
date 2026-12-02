@@ -222,6 +222,9 @@ export function AdminConsole({ userId }: { userId: string }) {
           <a href="/admin/demos">
             <GlobeIcon /> Demo workspaces
           </a>
+          <a href="/admin/connector-requests">
+            <DashboardIcon /> Connector requests
+          </a>
         </nav>
       </aside>
       <div className="settings-content">

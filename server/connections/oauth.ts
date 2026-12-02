@@ -17,6 +17,7 @@ import {
   type Provider,
 } from "./providers";
 import { verifyQuickBooksAccount, verifyStripeKey } from "./finance";
+import { identifyGmail } from "./workspace-providers";
 
 export const sourcesPath = (brain: string) =>
   "/workspace/" + encodeURIComponent(brain) + "/sources";
@@ -116,8 +117,12 @@ export async function beginConnection(
   const config = connectorConfig(provider),
     origin = siteOrigin();
   if (!config || !origin) throw setup();
+  const google = provider === "drive" || provider === "gmail";
   const state = secret(),
-    verifier = provider === "drive" ? secret() : "";
+    verifier =
+      google || provider === "outlook" || provider === "salesforce"
+        ? secret()
+        : "";
   await db.query(
     `INSERT INTO source_oauth_states(token_hash,brain,provider,actor,verifier,expires_at)
       VALUES($1,$2,$3,$4,$5,now()+interval '10 minutes')
@@ -129,13 +134,16 @@ export async function beginConnection(
   url.search = new URLSearchParams({
     client_id: config.clientId,
     redirect_uri: callback(origin, provider),
-    scope: config.scope,
+    ...(config.scope ? { scope: config.scope } : {}),
     state,
     response_type: "code",
   }).toString();
-  if (provider === "drive") {
+  if (google) {
     url.searchParams.set("access_type", "offline");
     url.searchParams.set("prompt", "consent");
+  }
+  if (provider === "notion") url.searchParams.set("owner", "user");
+  if (verifier) {
     url.searchParams.set("code_challenge_method", "S256");
     url.searchParams.set(
       "code_challenge",
@@ -188,6 +196,8 @@ export async function finishConnection(
       });
       if (provider === "quickbooks")
         tokens = await verifyQuickBooksAccount(tokens, realmId ?? "");
+      if (provider === "gmail")
+        tokens = { ...tokens, account: await identifyGmail(tokens.access) };
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
       return { brain: row.brain, connected: false };

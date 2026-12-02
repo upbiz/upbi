@@ -10,10 +10,17 @@ import {
 } from "@/server/auth/consent";
 import { pool } from "@/server/db";
 import { Registration } from "./registration";
+import { siteOrigin } from "@/server/auth/settings";
 import "../../sign-in/identity.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Assistant grants · UPBI" };
-export default async function Grants() {
+export default async function Grants({
+  searchParams,
+}: {
+  searchParams: Promise<{ assistant?: string }>;
+}) {
+  const { assistant } = await searchParams;
+  const initialAssistant = assistant === "Claude" ? "Claude" : "ChatGPT";
   const user = await userSession(await headers());
   if (!user) redirect("/sign-in?returnTo=%2Fconsent%2Fgrants");
   const { rows } = await pool().query(
@@ -101,7 +108,13 @@ export default async function Grants() {
             )}
           </article>
         ))}
-        {ownsBrain && <Registration action={register} />}
+        {ownsBrain && (
+          <Registration
+            action={register}
+            initialAssistant={initialAssistant}
+            endpoint={siteOrigin() ? siteOrigin() + "/mcp" : undefined}
+          />
+        )}
         <Link className="identity-footer" href="/workspace">
           Back to workspace
         </Link>

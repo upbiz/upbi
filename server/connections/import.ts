@@ -10,17 +10,27 @@ import {
   hubspotDealOutcomes,
   hubspotItems,
   hubspotSegmentItems,
-  providerNames,
   type Provider,
   type SourceItem,
 } from "./providers";
 import { quickbooksProfitAndLoss, stripeOutcomes } from "./finance";
+import {
+  connectorCatalog,
+  resourceImports,
+  type ResourceImport,
+} from "./catalog";
+import {
+  importSelectedResource,
+  salesforceOutcomes,
+} from "./workspace-providers";
 
 type ImportOptions =
   | { kind: "drive-policies"; targets: string[] }
   | { kind: "hubspot-outcomes" }
   | { kind: "stripe-outcomes" }
-  | { kind: "quickbooks-profit-loss"; month: string };
+  | { kind: "quickbooks-profit-loss"; month: string }
+  | { kind: ResourceImport; resourceId: string }
+  | { kind: "salesforce-outcomes" };
 
 export async function requirePolicyTargets(
   db: Db,
@@ -75,29 +85,44 @@ export async function prepareSourceImport(
     ? await hubspotSegmentItems(tokens, segmentId)
     : undefined;
   const selectedFiles = [...new Set(files)];
-  const items: SourceItem[] = segment
-    ? [...segment.companies, segment.profile]
-    : options?.kind === "hubspot-outcomes"
-      ? await hubspotDealOutcomes(tokens)
-      : options?.kind === "stripe-outcomes"
-        ? await stripeOutcomes(tokens, observedAt)
-        : options?.kind === "quickbooks-profit-loss"
-          ? await quickbooksProfitAndLoss(tokens, options.month, observedAt)
-          : options?.kind === "drive-policies"
-            ? await Promise.all(
-                selectedFiles.map((file) =>
-                  drivePolicy(tokens.access, file, options.targets),
-                ),
-              )
-            : provider === "drive"
-              ? await Promise.all(
-                  selectedFiles.map((file) => driveItem(tokens.access, file)),
-                )
-              : provider === "hubspot"
-                ? await hubspotItems(tokens)
-                : [];
+  const items: SourceItem[] =
+    options && "resourceId" in options
+      ? await importSelectedResource(
+          resourceImports[options.kind].provider,
+          tokens.access,
+          options.resourceId,
+        )
+      : options?.kind === "salesforce-outcomes"
+        ? await salesforceOutcomes(tokens)
+        : segment
+          ? [...segment.companies, segment.profile]
+          : options?.kind === "hubspot-outcomes"
+            ? await hubspotDealOutcomes(tokens)
+            : options?.kind === "stripe-outcomes"
+              ? await stripeOutcomes(tokens, observedAt)
+              : options?.kind === "quickbooks-profit-loss"
+                ? await quickbooksProfitAndLoss(
+                    tokens,
+                    options.month,
+                    observedAt,
+                  )
+                : options?.kind === "drive-policies"
+                  ? await Promise.all(
+                      selectedFiles.map((file) =>
+                        drivePolicy(tokens.access, file, options.targets),
+                      ),
+                    )
+                  : provider === "drive"
+                    ? await Promise.all(
+                        selectedFiles.map((file) =>
+                          driveItem(tokens.access, file),
+                        ),
+                      )
+                    : provider === "hubspot"
+                      ? await hubspotItems(tokens)
+                      : [];
   const key = (external: string) =>
-    provider === "drive"
+    provider === "drive" || provider === "outlook"
       ? external
       : `${tokens.account ?? generation}:${external}`;
   return async (db: Db) => {
@@ -162,7 +187,7 @@ export async function prepareSourceImport(
       const source = await evidence(
         db,
         brain,
-        `${providerNames[provider]} · ${item.title}`,
+        `${connectorCatalog[provider].name} · ${item.title}`,
         item.excerpt,
       );
       const record = await ensureRecord(

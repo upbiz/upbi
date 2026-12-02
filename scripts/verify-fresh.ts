@@ -99,6 +99,7 @@ async function main() {
     command("tests/milestone.ts");
     command("tests/website.ts");
     command("tests/source-connections.ts");
+    command("tests/workspace-connectors.ts");
     await mkdir(".local", { recursive: true });
     const report = {
       runAt: new Date().toISOString(),
@@ -119,7 +120,7 @@ async function main() {
       JSON.stringify(report, null, 2) + "\n",
     );
     console.log(
-      "PASS Fresh PostgreSQL database, idempotent migrations and all three production suites.",
+      "PASS Fresh PostgreSQL database, idempotent migrations and production acceptance suites.",
     );
   } finally {
     if (app && app.exitCode === null) {

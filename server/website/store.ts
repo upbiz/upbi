@@ -12,6 +12,7 @@ import {
 } from "../common";
 import { evidence } from "../ingestion";
 import { findCatalogField } from "../catalog";
+import { connectorCatalog } from "../connections/catalog";
 import { activeGrants } from "../permissions";
 import { siteKey, compact, type Candidate, type WebsitePage } from "./extract";
 import { webUrl, readWebsitePage } from "./fetch";
@@ -261,9 +262,12 @@ export async function snapshot(
                 ]
               : [
                   "Connected sources",
-                  r.natural_key.startsWith("source:drive:")
-                    ? "Google Drive"
-                    : "HubSpot",
+                  connectorCatalog[
+                    r.natural_key.split(
+                      ":",
+                      3,
+                    )[1] as keyof typeof connectorCatalog
+                  ]?.name ?? "Source",
                   r.label,
                   r.label,
                 ]

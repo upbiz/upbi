@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { bad, HttpError } from "../common";
-export const providerId = z.enum(["drive", "hubspot", "stripe", "quickbooks"]);
+import { connectorCatalog } from "./catalog";
+export const providerId = z.enum(
+  Object.keys(connectorCatalog) as [
+    keyof typeof connectorCatalog,
+    ...(keyof typeof connectorCatalog)[],
+  ],
+);
 export type Provider = z.infer<typeof providerId>;
 const fileScope = "https://www.googleapis.com/auth/drive.file";
 const hubScopes = [
@@ -10,17 +16,68 @@ const hubScopes = [
   "crm.objects.deals.read",
 ];
 export const hubspotSegmentScope = "crm.lists.read";
-export const providerNames = {
-  drive: "Google Drive",
-  hubspot: "HubSpot",
-  stripe: "Stripe",
-  quickbooks: "QuickBooks Online",
-};
+export const gmailScope = "https://www.googleapis.com/auth/gmail.metadata";
+export const outlookScope = "https://graph.microsoft.com/Mail.ReadBasic";
+export const slackSourceScopes = ["channels:read", "channels:history"];
 export function connectorConfig(provider: Provider) {
   if (provider === "stripe") return;
   const drive = provider === "drive";
-  const quickbooks = provider === "quickbooks";
-  const prefix = drive ? "GOOGLE_DRIVE" : quickbooks ? "QUICKBOOKS" : "HUBSPOT";
+  const salesforce =
+    process.env.SALESFORCE_ENVIRONMENT === "sandbox"
+      ? "https://test.salesforce.com"
+      : "https://login.salesforce.com";
+  const microsoft = "https://login.microsoftonline.com/common/oauth2/v2.0";
+  const auth = {
+    drive: [
+      "GOOGLE_DRIVE",
+      "https://accounts.google.com/o/oauth2/v2/auth",
+      "https://oauth2.googleapis.com/token",
+      fileScope,
+    ],
+    hubspot: [
+      "HUBSPOT",
+      "https://app.hubspot.com/oauth/authorize",
+      "https://api.hubapi.com/oauth/2026-03/token",
+      hubScopes.join(" "),
+    ],
+    quickbooks: [
+      "QUICKBOOKS",
+      "https://appcenter.intuit.com/connect/oauth2",
+      "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
+      "com.intuit.quickbooks.accounting",
+    ],
+    notion: [
+      "NOTION",
+      "https://api.notion.com/v1/oauth/authorize",
+      "https://api.notion.com/v1/oauth/token",
+      "",
+    ],
+    gmail: [
+      "GMAIL",
+      "https://accounts.google.com/o/oauth2/v2/auth",
+      "https://oauth2.googleapis.com/token",
+      gmailScope,
+    ],
+    outlook: [
+      "OUTLOOK",
+      microsoft + "/authorize",
+      microsoft + "/token",
+      outlookScope + " offline_access",
+    ],
+    salesforce: [
+      "SALESFORCE",
+      salesforce + "/services/oauth2/authorize",
+      salesforce + "/services/oauth2/token",
+      "api refresh_token",
+    ],
+    slack: [
+      "SLACK_SOURCE",
+      "https://slack.com/oauth/v2/authorize",
+      "https://slack.com/api/oauth.v2.access",
+      slackSourceScopes.join(","),
+    ],
+  } as const;
+  const [prefix, authority, token, scope] = auth[provider];
   const clientId = process.env[prefix + "_CLIENT_ID"];
   const secret = process.env[prefix + "_CLIENT_SECRET"];
   if (!clientId || !secret) return;
@@ -32,24 +89,12 @@ export function connectorConfig(provider: Provider) {
     secret,
     browserKey,
     appId,
-    authority: drive
-      ? "https://accounts.google.com/o/oauth2/v2/auth"
-      : quickbooks
-        ? "https://appcenter.intuit.com/connect/oauth2"
-        : "https://app.hubspot.com/oauth/authorize",
-    token: drive
-      ? "https://oauth2.googleapis.com/token"
-      : quickbooks
-        ? "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer"
-        : "https://api.hubapi.com/oauth/2026-03/token",
-    scope: drive
-      ? fileScope
-      : quickbooks
-        ? "com.intuit.quickbooks.accounting"
-        : hubScopes.join(" "),
+    authority,
+    token,
+    scope,
   };
 }
-const upstream = (status?: number) =>
+export const upstream = (status?: number) =>
   new HttpError(
     status === 401 || status === 403 ? 409 : 502,
     "source_unavailable",
@@ -119,13 +164,35 @@ export type Credentials = {
   expires: number;
   account?: string;
   sandbox?: boolean;
+  instance?: string;
 };
+export const notionVersion = "2025-09-03";
+export function salesforceInstance(value?: string) {
+  if (!value) return;
+  const parsed = URL.parse(value);
+  if (
+    parsed?.protocol === "https:" &&
+    !parsed.port &&
+    !parsed.username &&
+    !parsed.password &&
+    parsed.pathname === "/" &&
+    !parsed.search &&
+    !parsed.hash &&
+    /^(?:[a-z0-9-]+\.)+salesforce\.com$/.test(parsed.hostname)
+  )
+    return parsed.origin;
+}
 const tokenSchema = z.object({
   access_token: z.string().min(1).max(12000),
   refresh_token: z.string().min(1).max(12000).optional(),
-  expires_in: z.coerce.number().int().positive().max(86400),
+  expires_in: z.coerce.number().int().positive().max(86400).nullish(),
   hub_id: z.union([z.string(), z.number()]).optional(),
   scope: z.string().optional(),
+  ok: z.boolean().optional(),
+  team: z.object({ id: z.string().regex(/^T[A-Z0-9]+$/) }).nullish(),
+  workspace_id: z.uuid().optional(),
+  instance_url: z.string().optional(),
+  id: z.string().optional(),
 });
 export async function exchange(
   provider: Provider,
@@ -139,52 +206,98 @@ export async function exchange(
       "source_setup",
       "Configure this provider before connecting.",
     );
-  const quickbooks = provider === "quickbooks";
+  const basic = provider === "quickbooks" || provider === "notion";
+  const notion = provider === "notion";
   const headers: Record<string, string> = {
-    "Content-Type": "application/x-www-form-urlencoded",
+    "Content-Type": notion
+      ? "application/json"
+      : "application/x-www-form-urlencoded",
     Accept: "application/json",
   };
-  if (quickbooks)
+  if (basic)
     headers.Authorization =
       "Basic " +
       Buffer.from(credentials.clientId + ":" + credentials.secret).toString(
         "base64",
       );
+  const body = {
+    ...(basic
+      ? {}
+      : { client_id: credentials.clientId, client_secret: credentials.secret }),
+    ...values,
+  };
+  if (notion) headers["Notion-Version"] = notionVersion;
   const payload = await json(credentials.token, {
     method: "POST",
     headers,
-    body: new URLSearchParams({
-      ...(quickbooks
-        ? {}
-        : {
-            client_id: credentials.clientId,
-            client_secret: credentials.secret,
-          }),
-      ...values,
-    }),
+    body: notion ? JSON.stringify(body) : new URLSearchParams(body),
   });
   const parsed = tokenSchema.safeParse(payload);
   if (!parsed.success) throw upstream();
   const token = parsed.data;
+  if (
+    !token.expires_in &&
+    !["notion", "slack", "salesforce"].includes(provider)
+  )
+    throw upstream();
+  if (provider === "notion" && !(token.workspace_id ?? prior?.account))
+    throw upstream();
+  if (
+    provider === "slack" &&
+    (token.ok !== true || !(token.team?.id ?? prior?.account))
+  )
+    throw upstream();
   if (token.scope && provider === "drive" && token.scope.trim() !== fileScope)
     throw new HttpError(
       403,
       "source_scope",
       "Authorize the dedicated Drive file permission to continue.",
     );
-  const refresh = token.refresh_token ?? prior?.refresh;
-  if (!refresh)
+  if (provider === "gmail" && token.scope && token.scope.trim() !== gmailScope)
+    throw new HttpError(
+      403,
+      "source_scope",
+      "Authorize the dedicated Gmail metadata permission to continue.",
+    );
+  if (
+    provider === "outlook" &&
+    token.scope &&
+    !token.scope
+      .split(" ")
+      .some((scope) => scope === outlookScope || scope === "Mail.ReadBasic")
+  )
+    throw upstream(403);
+  const refresh = token.refresh_token ?? prior?.refresh ?? "";
+  const persistent = (notion || provider === "slack") && !token.expires_in;
+  if (!refresh && !persistent)
     throw new HttpError(
       409,
       "source_refresh",
       "Reconnect and grant continuing access to the source.",
     );
+  const instance =
+    provider === "salesforce"
+      ? salesforceInstance(token.instance_url ?? prior?.instance)
+      : undefined;
+  if (provider === "salesforce" && !instance) throw upstream();
+  const org =
+    provider === "salesforce" && token.id && URL.canParse(token.id)
+      ? new URL(token.id).pathname.match(/^\/id\/([A-Za-z0-9]{15,18})\//)?.[1]
+      : undefined;
   return {
     access: token.access_token,
     refresh,
-    expires: Date.now() + token.expires_in * 1000,
-    account: token.hub_id === undefined ? prior?.account : String(token.hub_id),
+    expires: persistent
+      ? Number.MAX_SAFE_INTEGER
+      : Date.now() + (token.expires_in ?? 1800) * 1000,
+    account:
+      token.workspace_id ??
+      token.team?.id ??
+      org ??
+      (token.hub_id === undefined ? prior?.account : String(token.hub_id)) ??
+      instance,
     sandbox: prior?.sandbox,
+    instance,
   };
 }
 export type SourceItem = {

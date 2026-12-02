@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ResourceImport } from "./catalog";
 
 export const scheduleCadence = z.enum(["daily", "weekly", "monthly"]);
 export type Cadence = z.infer<typeof scheduleCadence>;
@@ -6,6 +7,7 @@ const files = z
   .array(z.string().regex(/^[A-Za-z0-9_-]{6,200}$/))
   .min(1)
   .max(10);
+const resourceId = z.string().regex(/^[A-Za-z0-9_+=\/-]{1,270}$/);
 
 export const scheduleSelection = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("drive-files"), files }),
@@ -23,6 +25,17 @@ export const scheduleSelection = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("hubspot-outcomes") }),
   z.strictObject({ kind: z.literal("stripe-outcomes") }),
   z.strictObject({ kind: z.literal("quickbooks-profit-loss") }),
+  z.strictObject({
+    kind: z.enum([
+      "notion-pages",
+      "gmail-label",
+      "outlook-folder",
+      "slack-channel",
+    ] satisfies ResourceImport[]),
+    resourceId,
+    label: z.string().trim().max(120).optional(),
+  }),
+  z.strictObject({ kind: z.literal("salesforce-outcomes") }),
 ]);
 export type ScheduleSelection = z.infer<typeof scheduleSelection>;
 export type ImportSchedule = {
@@ -44,4 +57,9 @@ export const scheduleLabels: Record<ScheduleSelection["kind"], string> = {
   "hubspot-outcomes": "Deal outcomes",
   "stripe-outcomes": "Subscription outcomes",
   "quickbooks-profit-loss": "Monthly profit and loss",
+  "notion-pages": "Notion page",
+  "gmail-label": "Gmail label",
+  "outlook-folder": "Outlook folder",
+  "slack-channel": "Slack channel",
+  "salesforce-outcomes": "Opportunity outcomes",
 };

@@ -28,6 +28,15 @@ import { transaction } from "@/server/db";
 import { json, problem } from "@/server/http";
 import { limitedJson, sameOrigin } from "@/server/requests";
 import { currentUser } from "@/server/site-access";
+import {
+  resourceImports,
+  resourceProviders,
+  type ResourceProvider,
+} from "@/server/connections/catalog";
+import {
+  resourceId,
+  sourceResources,
+} from "@/server/connections/workspace-providers";
 
 const brainId = z.uuid();
 const files = z
@@ -68,6 +77,26 @@ const input = z.discriminatedUnion("action", [
   z.strictObject({
     brain: brainId,
     action: z.enum(["import-deal-outcomes", "import-subscription-outcomes"]),
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("resources"),
+    query: z.string().trim().max(120),
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("import-resource"),
+    kind: z.enum([
+      "notion-pages",
+      "gmail-label",
+      "outlook-folder",
+      "slack-channel",
+    ]),
+    resourceId,
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("import-opportunity-outcomes"),
   }),
   z.strictObject({
     brain: brainId,
@@ -176,6 +205,35 @@ export async function POST(
       );
       return json(await hubspotSegments(tokens.access, operation.query));
     }
+    if (operation.action === "resources") {
+      if (!resourceProviders.some((provider) => provider === source))
+        throw bad();
+      const { tokens } = await transaction((db) =>
+        connectionToken(db, brain, actor, source),
+      );
+      return json(
+        await sourceResources(
+          source as ResourceProvider,
+          tokens.access,
+          operation.query,
+        ),
+      );
+    }
+    if (operation.action === "import-resource") {
+      if (resourceImports[operation.kind].provider !== source) throw bad();
+      return json(
+        await importSource(brain, actor, source, [], undefined, {
+          kind: operation.kind,
+          resourceId: operation.resourceId,
+        }),
+      );
+    }
+    if (operation.action === "import-opportunity-outcomes")
+      return json(
+        await importSource(brain, actor, source, [], undefined, {
+          kind: "salesforce-outcomes",
+        }),
+      );
     if (operation.action === "import-segment")
       return json(
         await importSource(brain, actor, source, [], operation.segmentId),

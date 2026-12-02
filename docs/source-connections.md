@@ -4,7 +4,7 @@ A **source connection** authorizes a provider account for a brain. An **import**
 
 ## Scheduled imports
 
-On a connected app, select **Schedule an import**, choose a frequency, then choose the import. Use the same Drive file picker and HubSpot segment picker to select the specific data to refresh. QuickBooks reads the previous completed UTC calendar month. Scheduling the same selection again updates its frequency. Each selected Drive file can appear in one schedule per import type. Scheduled imports use the same source permissions and owner review queue as manual imports.
+Open **Connections**, expand the connected app’s **Imports**, and choose an import. The dialog contains the selection, **Run now**, and the schedule controls. Schedules belong to the import and its selection. For example, schedule HubSpot deal outcomes daily and two HubSpot segments on separate cadences. QuickBooks reads the previous completed UTC calendar month. Scheduling the same selection again updates its frequency. Each Drive file can appear in one schedule per import type. Scheduled imports use the same source permissions and owner review queue as manual imports.
 
 Daily imports become due at 06:00 UTC, weekly imports on Monday, and monthly imports on the first of the month. UPBI Cloud checks for due work with its existing daily cron. The hosting plan can delay invocation within the scheduled hour. Self-hosted installations use `pnpm worker` or their own scheduler calling `/api/jobs/tick` with their `CRON_SECRET` bearer token. A failed import retries on the next daily check. Overdue imports read the latest available data when the worker catches up.
 
@@ -63,3 +63,27 @@ Create a restricted key in the Stripe account or sandbox with **Subscriptions �
 Register an Intuit app, enable QuickBooks Online Accounting, and register `/api/source-connections/quickbooks/callback` at your UPBI origin. Set `QUICKBOOKS_CLIENT_ID` and `QUICKBOOKS_CLIENT_SECRET` with the matching Sandbox or Production credentials. The connector defaults to sandbox. Set `QUICKBOOKS_ENVIRONMENT=production` only when the Intuit production app and callbacks are approved and configured.
 
 **Monthly profit and loss** proposes private accrual totals for a completed month and keeps the currency and accounting basis. UPBI reads the report and keeps only income, cost of goods sold, gross profit, operating expenses, and net income totals supplied by the report. The authorization uses Intuit’s Accounting scope, and UPBI limits its requests to verifying the company and reading the report. [Intuit OAuth](https://developer.intuit.com/app/developer/qbo/docs/develop/authentication-and-authorization/oauth-2.0) · [Reports API](https://static.developer.intuit.com/output_html/qbo/docs/workflows/run-reports.html)
+
+### Notion
+
+Register a public Notion integration with read content enabled. Register `/api/source-connections/notion/callback` at your UPBI origin and set `NOTION_CLIENT_ID` and `NOTION_CLIENT_SECRET`. Share the pages you want the integration to access. **Notion page** imports text from up to 50 top-level blocks in the selected page as source evidence for a private owner-review finding. [Notion authorization](https://developers.notion.com/docs/authorization) · [Notion blocks](https://developers.notion.com/reference/get-block-children)
+
+### Gmail
+
+Enable the Gmail API for a Google OAuth web client, register `/api/source-connections/gmail/callback`, and set `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET`. Use the dedicated `gmail.metadata` scope and complete the applicable Google verification requirements before making the integration available to your users. **Gmail label** reads the subject and date of up to ten messages in a selected custom label. It stores private findings. [Gmail scopes](https://developers.google.com/workspace/gmail/api/auth/scopes)
+
+### Outlook
+
+Register a Microsoft Entra web application supporting the accounts that will connect. Register `/api/source-connections/outlook/callback`, use delegated Microsoft Graph `Mail.ReadBasic`, and set `OUTLOOK_CLIENT_ID` and `OUTLOOK_CLIENT_SECRET`. UPBI requests offline access to refresh consented access for schedules. **Outlook folder** reads subject and received date from up to ten messages in a selected top-level folder and creates private findings. [Graph mailbox access](https://learn.microsoft.com/en-us/graph/permissions-reference) · [Folder messages](https://learn.microsoft.com/en-us/graph/api/mailfolder-list-messages?view=graph-rest-1.0)
+
+### Salesforce
+
+Register an external client app with the OAuth web server flow, PKCE, `api` and `refresh_token`. Register `/api/source-connections/salesforce/callback` and set `SALESFORCE_CLIENT_ID` and `SALESFORCE_CLIENT_SECRET`. Set `SALESFORCE_ENVIRONMENT=sandbox` for a Salesforce sandbox. **Opportunity outcomes** queries up to twenty recently closed opportunities and proposes private findings with the outcome, stage, close date, and CRM link. [Salesforce REST OAuth](https://developer.salesforce.com/docs/platform/api-rest/guide/quickstart-oauth.html)
+
+### Slack
+
+Create a Slack app with bot scopes `channels:read` and `channels:history`, register `/api/source-connections/slack/callback`, and set `SLACK_SOURCE_CLIENT_ID` and `SLACK_SOURCE_CLIENT_SECRET`. Invite the bot to the public channels you want to use. **Slack channel** imports up to fifteen recent human-authored messages from one selected public channel as private findings. [Slack OAuth](https://docs.slack.dev/reference/methods/oauth.v2.access/) · [Channel history](https://docs.slack.dev/reference/methods/conversations.history/)
+
+### MCP assistants and connector requests
+
+In **Add connection**, choose **ChatGPT** or **Claude** to open assistant registration and obtain the `/mcp` endpoint. The assistant performs OAuth through its own custom MCP setup. An active owner grant displays the assistant on **Connections**. Choose **Request a connector** to submit an app and use case to **Site administration → Connector requests** on the same UPBI installation. [ChatGPT MCP setup](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) · [Claude MCP setup](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)

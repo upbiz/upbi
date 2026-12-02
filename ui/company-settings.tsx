@@ -1952,7 +1952,7 @@ export function CompanySettings({
             <ReaderIcon /> Billing and usage
           </a>
           <a href={"/workspace/" + encodeURIComponent(brain) + "/sources"}>
-            <Link2Icon /> Source connections
+            <Link2Icon /> Connections
           </a>
         </nav>
         <a className="set-grants-link" href="/consent/grants">

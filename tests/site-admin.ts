@@ -9,6 +9,11 @@ import {
 } from "../server/site-access";
 import { startCompany } from "../server/website/store";
 import { actorForUser } from "../server/auth";
+import {
+  connectorRequests,
+  reviewConnectorRequest,
+  submitConnectorRequest,
+} from "../server/connections/requests";
 const rollback = new Error("rollback isolated admin fixture");
 async function main() {
   const host = new URL(process.env.DATABASE_URL!).hostname;
@@ -32,12 +37,44 @@ async function main() {
     );
     admin.emailVerified = true;
     assert.equal(await adminRole(db, admin), true);
-    const owner = actorForUser(randomUUID()),
+    const ownerId = randomUUID(),
+      owner = actorForUser(ownerId),
       url = "http://127.0.0.1:4399";
     const a = await startCompany(db, url, owner, {
       name: "Support permission fixture",
     });
     const b = await startCompany(db, url, owner, { name: "Other business" });
+    const request = {
+      brain: a,
+      name: "  Fixture CRM  ".trim(),
+      useCase: "Import closed opportunity outcomes.",
+    };
+    await assert.rejects(submitConnectorRequest(db, randomUUID(), request), {
+      status: 404,
+    });
+    assert.deepEqual(await submitConnectorRequest(db, ownerId, request), {
+      submitted: true,
+    });
+    assert.deepEqual(
+      await submitConnectorRequest(db, ownerId, {
+        ...request,
+        name: "fixture crm",
+      }),
+      { submitted: false },
+    );
+    await assert.rejects(
+      connectorRequests(db, {
+        id: ownerId,
+        email: "owner@example.org",
+        emailVerified: true,
+      }),
+      { status: 404 },
+    );
+    const inbox = await connectorRequests(db, admin);
+    assert.equal(inbox.length, 1);
+    assert.equal(inbox[0].use_case, request.useCase);
+    await reviewConnectorRequest(db, admin, inbox[0].id);
+    assert.ok((await connectorRequests(db, admin))[0].reviewed_at);
     await assert.rejects(() => supportAccess(db, admin.id, a));
     await assert.rejects(() =>
       grantSupport(db, a, "other-owner", admin.id, 15, "View approved facts"),

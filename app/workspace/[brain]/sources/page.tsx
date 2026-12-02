@@ -9,9 +9,13 @@ import { currentUser } from "@/server/site-access";
 import { SettingsHeader } from "@/ui/company-settings";
 import { SourceConnections } from "@/ui/source-connections";
 import "@/ui/settings.css";
+import {
+  assistantProviders,
+  type AssistantProvider,
+} from "@/server/connections/catalog";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Source connections · UPBI" };
+export const metadata = { title: "Connections · UPBI" };
 
 export default async function Page({
   params,
@@ -24,8 +28,8 @@ export default async function Page({
   const user = await currentUser(new Headers(await headers()));
   if (!user)
     redirect("/sign-in?returnTo=" + encodeURIComponent(sourcesPath(brain)));
-  const { sources, name, pending, targets, schedules } = await transaction(
-    async (db) => {
+  const { sources, name, pending, targets, schedules, assistants } =
+    await transaction(async (db) => {
       const sources = await sourceSettings(db, brain, actorForUser(user.id));
       const { rows } = await db.query<{ name: string }>(
         "SELECT name FROM brains WHERE id=$1",
@@ -55,13 +59,26 @@ export default async function Page({
         brain,
         actorForUser(user.id),
       );
-      return { sources, name: rows[0].name, pending, targets, schedules };
-    },
-    true,
-  ).catch((error: unknown) => {
-    if (error instanceof HttpError && error.status === 404) notFound();
-    throw error;
-  });
+      const assistants = (
+        await db.query<{ name: AssistantProvider; grants: number }>(
+          `SELECT c.name, count(*)::int AS grants FROM assistant_consents g JOIN "oauthClient" c ON c."clientId"=g.client_id
+         WHERE g.brain=$1 AND g.revoked_at IS NULL AND g.expires_at>now() AND c.name=ANY($2::text[]) AND g.user_id=$3
+         GROUP BY c.name ORDER BY c.name`,
+          [brain, assistantProviders, user.id],
+        )
+      ).rows;
+      return {
+        sources,
+        name: rows[0].name,
+        pending,
+        targets,
+        schedules,
+        assistants,
+      };
+    }, true).catch((error: unknown) => {
+      if (error instanceof HttpError && error.status === 404) notFound();
+      throw error;
+    });
   const { connection } = await searchParams;
   return (
     <div className="settings-app">
@@ -72,6 +89,7 @@ export default async function Page({
         pending={pending}
         targets={targets}
         schedules={schedules}
+        assistants={assistants}
         returned={connection}
       />
     </div>
