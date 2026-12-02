@@ -1,6 +1,8 @@
 import { betterAuth } from "better-auth";
 import { jwt, magicLink } from "better-auth/plugins";
 import { oauthProvider } from "@better-auth/oauth-provider";
+import { z } from "zod";
+import { hash } from "../common";
 import { pool } from "../db";
 import {
   authConfigured,
@@ -50,6 +52,21 @@ function createIdentity() {
           disableDefaultScope: true,
           scope: ["openid", "profile", "email"],
           disableProfilePhoto: true,
+          mapProfileToUser(profile) {
+            if (
+              profile.email ||
+              !z.uuid().safeParse(profile.tid).success ||
+              !z.uuid().safeParse(profile.oid).success
+            )
+              return {};
+            // Managed Entra users may have no mailbox. Keep their identity
+            // separate from any real address or mutable sign-in name.
+            const account = hash(`${profile.tid}:${profile.oid}`).slice(0, 32);
+            return {
+              email: `ms-${account}@identity.invalid`,
+              emailVerified: false,
+            };
+          },
         },
       }),
       ...(configured.slack && {

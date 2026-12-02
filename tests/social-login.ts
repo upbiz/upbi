@@ -89,6 +89,7 @@ export async function verifySocialLogins(origin: string) {
       // This boundary has no network fallback. All upstream responses are local fixtures.
       const exchanges: string[] = [];
       let challenge = "";
+      let microsoftWithoutEmail = false;
       globalThis.fetch = async (input, init) => {
         const request = new Request(input, init);
         const url = request.url;
@@ -114,11 +115,17 @@ export async function verifySocialLogins(origin: string) {
                 : "https://login.microsoftonline.com/" + tenant + "/v2.0";
             const claims =
               id === "microsoft"
-                ? { tid: tenant, oid: "882affad-a9a0-4798-8cb1-5013f65ea291" }
+                ? {
+                    tid: tenant,
+                    oid: microsoftWithoutEmail
+                      ? "5af71503-ce0f-4ab3-a818-5eb1829c2cae"
+                      : "882affad-a9a0-4798-8cb1-5013f65ea291",
+                    preferred_username: email,
+                  }
                 : { email_verified: true };
             tokens.id_token = await new SignJWT({
               name: "Fixture user",
-              email,
+              ...(microsoftWithoutEmail ? {} : { email }),
               ...claims,
             })
               .setProtectedHeader({ alg: "RS256", kid: jwk.kid })
@@ -194,6 +201,35 @@ export async function verifySocialLogins(origin: string) {
         exchanges.filter((url) => url !== keyEndpoint),
         [config.token, ...expectedUpstream],
       );
+      if (id === "microsoft") {
+        microsoftWithoutEmail = true;
+        const signInWithoutEmail = async () => {
+          const noEmail = await start();
+          challenge = noEmail.url.searchParams.get("code_challenge")!;
+          const signedIn = await callback(
+            noEmail.url.searchParams.get("state")!,
+            noEmail.cookie,
+            { code: "fixture-code" },
+          );
+          assert.equal(
+            new URL(signedIn.headers.get("location")!, origin).pathname,
+            "/workspace",
+          );
+          return userSession(new Headers({ cookie: cookies(signedIn) }));
+        };
+        const mailboxless = await signInWithoutEmail();
+        assert.ok(mailboxless);
+        assert.match(
+          mailboxless.user.email,
+          /^ms-[a-f0-9]{32}@identity\.invalid$/,
+        );
+        assert.equal(mailboxless.user.emailVerified, false);
+        assert.notEqual(mailboxless.user.id, session.user.id);
+        assert.equal(
+          (await signInWithoutEmail())?.user.id,
+          mailboxless.user.id,
+        );
+      }
       const canceled = await start();
       const denied = await callback(
         canceled.url.searchParams.get("state")!,
@@ -212,6 +248,6 @@ export async function verifySocialLogins(origin: string) {
     globalThis.fetch = oldFetch;
   }
   console.log(
-    "Passed Google, Microsoft and GitHub sign-in through the public routes, including missing credentials, PKCE, local sessions and canceled sign-in. Upstream provider responses were fixtures.",
+    "Passed Google, Microsoft and GitHub sign-in through the public routes, including Microsoft accounts without email claims, PKCE, local sessions and canceled sign-in. Upstream provider responses were fixtures.",
   );
 }
