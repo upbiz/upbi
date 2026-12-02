@@ -5,10 +5,12 @@ import { pool, transaction } from "../server/db";
 import { importSource } from "../server/connections/import";
 import {
   beginConnection,
+  connectionToken,
   disconnectSource,
   finishConnection,
   sourceSettings,
 } from "../server/connections/oauth";
+import { hubspotSegments } from "../server/connections/providers";
 import { reviewFinding } from "../server/website/review";
 import { snapshot, startCompany } from "../server/website/store";
 
@@ -31,6 +33,19 @@ let documentText = "Original support and escalation policy.",
   challenge = "",
   refreshes = 0,
   portal = 1234;
+const chambers = {
+  listId: "9",
+  name: "UPBI Test - Chambers",
+  objectTypeId: "0-2",
+};
+const another = {
+  listId: "10",
+  name: "UPBI Test - Vendors",
+  objectTypeId: "0-2",
+};
+const contacts = { listId: "11", name: "People", objectTypeId: "0-1" };
+let segmentAllowed = true,
+  chamberMembership = "31";
 globalThis.fetch = async (input, init) => {
   const url = new URL(input.toString());
   if (
@@ -56,8 +71,8 @@ globalThis.fetch = async (input, init) => {
       ...(drive ? { scope } : { hub_id: portal }),
     });
   }
-  assert.equal(init?.method ?? "GET", "GET");
   if (url.host === "www.googleapis.com") {
+    assert.equal(init?.method ?? "GET", "GET");
     assert.equal(
       new Headers(init?.headers).get("Authorization"),
       "Bearer drive-access-test",
@@ -79,6 +94,62 @@ globalThis.fetch = async (input, init) => {
     new Headers(init?.headers).get("Authorization"),
     "Bearer hub-access-test",
   );
+  if (url.pathname.startsWith("/crm/lists/2026-09/")) {
+    if (!segmentAllowed) return new Response(null, { status: 403 });
+    const suffix = url.pathname.slice("/crm/lists/2026-09/".length);
+    if (suffix === "search") {
+      assert.equal(init?.method, "POST");
+      assert.deepEqual(JSON.parse(String(init.body)), {
+        objectTypeId: "0-2",
+        count: 50,
+        query: "UPBI Test",
+      });
+      return Response.json({
+        lists: [chambers, another, contacts],
+        hasMore: false,
+      });
+    }
+    assert.equal(init?.method ?? "GET", "GET");
+    if (suffix === "9/memberships")
+      return Response.json(
+        url.searchParams.has("after")
+          ? { results: [{ recordId: chamberMembership }] }
+          : {
+              results: [{ recordId: "14" }],
+              paging: { next: { after: "page-2" } },
+            },
+      );
+    if (suffix === "10/memberships")
+      return Response.json({ results: [{ recordId: "32" }] });
+    const segment = [chambers, another, contacts].find(
+      (row) => row.listId === suffix,
+    );
+    return segment
+      ? Response.json({ list: segment })
+      : new Response(null, { status: 404 });
+  }
+  if (url.pathname === "/crm/objects/2026-03/companies/batch/read") {
+    assert.equal(init?.method, "POST");
+    const { inputs } = JSON.parse(String(init.body));
+    assert.ok(
+      inputs.every(({ id }: { id: string }) =>
+        ["14", chamberMembership, "32"].includes(id),
+      ),
+    );
+    return Response.json({
+      status: "COMPLETE",
+      results: [
+        ...inputs.map(({ id }: { id: string }) => ({
+          id,
+          properties: {
+            name: id === "14" ? "Fixture partner" : "Member " + id,
+          },
+        })),
+        { id: "98", properties: { name: "Unrelated company" } },
+      ],
+    });
+  }
+  assert.equal(init?.method ?? "GET", "GET");
   assert.equal(url.searchParams.get("limit"), "50");
   if (url.pathname.endsWith("/companies"))
     return Response.json({
@@ -242,6 +313,109 @@ async function run() {
   ]);
   assert.equal((await see(viewer)).sourceRelationships?.length, 0);
   assert.match(deals?.findings[0].url ?? "", /1234\/record\/0-3\/21$/);
+  const browse = async () => {
+    const { tokens } = await transaction((db) =>
+      connectionToken(db, brain, actor, "hubspot"),
+    );
+    return hubspotSegments(tokens.access, "UPBI Test");
+  };
+  assert.deepEqual(await browse(), {
+    segments: [
+      { id: "9", name: chambers.name },
+      { id: "10", name: another.name },
+    ],
+    more: false,
+  });
+  const segmentImport = (segment: string) =>
+    importSource(brain, actor, "hubspot", [], segment);
+  segmentAllowed = false;
+  await assert.rejects(
+    browse(),
+    (error) =>
+      error instanceof HttpError && error.code === "hubspot_segment_scope",
+  );
+  await assert.rejects(segmentImport("9"), hasStatus(409));
+  segmentAllowed = true;
+  await assert.rejects(segmentImport("11"), hasStatus(422));
+  await assert.rejects(segmentImport("99"), hasStatus(404));
+  const upgrade = new URL(
+    await transaction((db) =>
+      beginConnection(db, brain, actor, "hubspot", true),
+    ),
+  );
+  assert.equal(upgrade.searchParams.get("optional_scope"), "crm.lists.read");
+  await finishConnection(
+    "hubspot",
+    actor,
+    upgrade.searchParams.get("state")!,
+    "hub-code",
+  );
+  assert.deepEqual(await segmentImport("9"), {
+    pending: 2,
+    checked: 2,
+    segment: chambers.name,
+  });
+  assert.deepEqual(await segmentImport("9"), {
+    pending: 0,
+    checked: 2,
+    segment: chambers.name,
+  });
+  assert.deepEqual(await segmentImport("10"), {
+    pending: 2,
+    checked: 1,
+    segment: another.name,
+  });
+  const importedProfiles = await see();
+  const icps = importedProfiles.records.filter((row) => row.kind === "ICP");
+  assert.equal(icps.length, 2);
+  const chamber = icps.find((row) => row.label.includes("Chambers"))!;
+  assert.equal(chamber.approved, false);
+  assert.match(chamber.findings[0].url ?? "", /1234\/objectLists\/9\/$/);
+  assert.ok(
+    !importedProfiles.records.some((row) => row.label === "Unrelated company"),
+  );
+  assert.ok(!(await see(viewer)).records.some((row) => row.kind === "ICP"));
+  assert.equal(
+    importedProfiles.sourceRelationships?.filter((e) => e.from === chamber.id)
+      .length,
+    2,
+  );
+  await approve({
+    recordId: chamber.id,
+    revision: chamber.revision,
+    findingId: chamber.findings[0].id,
+  });
+  chamberMembership = "33";
+  assert.deepEqual(await segmentImport("9"), {
+    pending: 2,
+    checked: 2,
+    segment: chambers.name,
+  });
+  const changedSegment = await see();
+  const same = changedSegment.records.find((row) => row.id === chamber.id)!;
+  assert.ok(same.approved);
+  assert.equal(same.value, chamber.value);
+  assert.equal(
+    same.findings
+      .find((f) => f.status === "pending")
+      ?.excerpt.includes("Member 33"),
+    true,
+  );
+  assert.equal(
+    changedSegment.sourceRelationships?.some(
+      (e) =>
+        e.from === chamber.id &&
+        e.to ===
+          changedSegment.records.find((r) => r.label === "Member 31")?.id,
+    ),
+    false,
+  );
+  assert.equal(
+    changedSegment.sourceRelationships?.some(
+      (e) => e.from === deals?.id && e.to === company?.id,
+    ),
+    true,
+  );
   await transaction((db) => disconnectSource(db, brain, actor, "hubspot"));
   await assert.rejects(
     importSource(brain, actor, "hubspot", []),
@@ -253,7 +427,7 @@ async function run() {
   await connectHubSpot();
   assert.equal((await importSource(brain, actor, "hubspot", [])).pending, 2);
   console.log(
-    "PASS provider fixture OAuth, refresh, owner review, deduplication, stale correction, HubSpot links, and disconnect.",
+    "PASS provider OAuth, refresh, owner review, scoped segments, multiple ICPs, stable updates, HubSpot links and disconnect.",
   );
 }
 run()

@@ -43,7 +43,9 @@ export function ownerOnly(member: { role: string }) {
   if (member.role !== "owner") throw forbidden();
 }
 export function valueData(kind: string, value: string, brain: string) {
-  return kind === "Fact" ? { body: value, about: [brain] } : { name: value };
+  return kind === "Fact" || kind === "ICP"
+    ? { body: value, about: [brain] }
+    : { name: value };
 }
 export async function ensureRecord(
   db: Db,
@@ -69,6 +71,7 @@ export async function ensureRecord(
       Offering: "Service",
       Location: "Place",
       Fact: "KnowledgeEntry",
+      ICP: "KnowledgeEntry",
     } as Record<string, string>
   )[kind];
   await db.query(
@@ -249,14 +252,21 @@ export async function snapshot(
           ? findCatalogField(r.natural_key.slice(5))?.path
           : r.natural_key.startsWith("source:") &&
               rows.some((row) => row.natural_key.startsWith("demo:"))
-            ? [
-                "Connected sources",
-                r.natural_key.startsWith("source:drive:")
-                  ? "Google Drive"
-                  : "HubSpot",
-                r.label,
-                r.label,
-              ]
+            ? r.kind === "ICP"
+              ? [
+                  "Marketing and sales",
+                  "Ideal customer profiles",
+                  r.label,
+                  "Profile summary",
+                ]
+              : [
+                  "Connected sources",
+                  r.natural_key.startsWith("source:drive:")
+                    ? "Google Drive"
+                    : "HubSpot",
+                  r.label,
+                  r.label,
+                ]
             : undefined,
         value,
         approved: approvedRead,
@@ -303,7 +313,7 @@ export async function snapshot(
   const sourceRelationships = owner
     ? (
         await db.query<{ from: string; to: string; label: string }>(
-          `SELECT from_id AS "from",to_id AS "to",'Associated in HubSpot' AS label
+          `SELECT from_id AS "from",to_id AS "to",label
       FROM source_connector_edges WHERE brain=$1 ORDER BY from_id,to_id`,
           [brain],
         )

@@ -254,6 +254,11 @@ export function WebsiteView({
               "Company facts",
               b.records.filter((r) => r.kind === "Fact"),
             ],
+            [
+              "Marketing and sales",
+              "Ideal customer profiles",
+              b.records.filter((r) => r.kind === "ICP"),
+            ],
           ].map(([fn, col, rows]) => {
             const matches = (rows as WebsiteBrain["records"]).filter(
               (r) =>

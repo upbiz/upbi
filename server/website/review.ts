@@ -229,7 +229,7 @@ export async function reviewFinding(
     recipients.some((g) => !active.some((a) => a.id === g))
   )
     throw bad();
-  if (record.kind === "Fact")
+  if (record.kind === "Fact" || record.kind === "ICP")
     await shareEntry(
       db,
       { id: brain, name: m.name, issuer: m.issuer },

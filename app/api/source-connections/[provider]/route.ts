@@ -10,6 +10,8 @@ import {
 import {
   connectorConfig,
   driveMimeTypes,
+  hubspotId,
+  hubspotSegments,
   providerId,
 } from "@/server/connections/providers";
 import { transaction } from "@/server/db";
@@ -17,15 +19,32 @@ import { json, problem } from "@/server/http";
 import { limitedJson, sameOrigin } from "@/server/requests";
 import { currentUser } from "@/server/site-access";
 
-const input = z.strictObject({
-  brain: z.uuid(),
-  action: z.enum(["connect", "picker", "import", "disconnect"]),
-  files: z
-    .array(z.string().regex(/^[A-Za-z0-9_-]{6,200}$/))
-    .min(1)
-    .max(10)
-    .optional(),
-});
+const brainId = z.uuid();
+const input = z.discriminatedUnion("action", [
+  z.strictObject({
+    brain: brainId,
+    action: z.enum(["connect", "connect-segments", "picker", "disconnect"]),
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("segments"),
+    query: z.string().trim().max(120),
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("import-segment"),
+    segmentId: hubspotId,
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("import"),
+    files: z
+      .array(z.string().regex(/^[A-Za-z0-9_-]{6,200}$/))
+      .min(1)
+      .max(10)
+      .optional(),
+  }),
+]);
 
 export async function POST(
   request: Request,
@@ -39,12 +58,26 @@ export async function POST(
     const parsed = input.safeParse(await limitedJson(request, 4096));
     if (!provider.success || !parsed.success) throw bad();
     const source = provider.data,
-      { brain, action, files } = parsed.data,
+      operation = parsed.data,
+      { brain, action } = operation,
       actor = actorForUser(user.id);
-    if (action === "connect")
+    if (
+      action === "connect-segments" ||
+      action === "segments" ||
+      action === "import-segment"
+    ) {
+      if (source !== "hubspot") throw bad();
+    }
+    if (action === "connect" || action === "connect-segments")
       return json({
         url: await transaction((db) =>
-          beginConnection(db, brain, actor, source),
+          beginConnection(
+            db,
+            brain,
+            actor,
+            source,
+            action === "connect-segments",
+          ),
         ),
       });
     if (action === "disconnect") {
@@ -64,8 +97,24 @@ export async function POST(
         mimeTypes: driveMimeTypes.join(","),
       });
     }
-    if ((source === "drive") !== Boolean(files?.length)) throw bad();
-    return json(await importSource(brain, actor, source, files ?? []));
+    if (operation.action === "segments") {
+      const { tokens } = await transaction((db) =>
+        connectionToken(db, brain, actor, source),
+      );
+      return json(await hubspotSegments(tokens.access, operation.query));
+    }
+    if (operation.action === "import-segment")
+      return json(
+        await importSource(brain, actor, source, [], operation.segmentId),
+      );
+    if (
+      operation.action !== "import" ||
+      (source === "drive") !== Boolean(operation.files?.length)
+    )
+      throw bad();
+    return json(
+      await importSource(brain, actor, source, operation.files ?? []),
+    );
   } catch (error) {
     return problem(error);
   }

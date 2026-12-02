@@ -98,21 +98,34 @@ function loadPicker() {
   }));
 }
 
+type HubSpotSegments = {
+  segments: { id: string; name: string }[];
+  more: boolean;
+};
+class SourceError extends Error {
+  constructor(
+    message: string,
+    public code?: string,
+  ) {
+    super(message);
+  }
+}
 async function call<T>(
   brain: string,
   provider: Provider,
   action: string,
-  files?: string[],
+  options?: { files?: string[]; query?: string; segmentId?: string },
 ): Promise<T> {
   const response = await fetch("/api/source-connections/" + provider, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ brain, action, files }),
+    body: JSON.stringify({ brain, action, ...options }),
   });
   const body = await response.json();
   if (!response.ok)
-    throw new Error(
+    throw new SourceError(
       body.error?.message ?? "Could not update the source connection.",
+      body.error?.code,
     );
   return body as T;
 }
@@ -151,18 +164,57 @@ export function SourceConnections({
       ? "Authorization did not complete. You can try again."
       : "",
   );
+  const [segmentsOpen, setSegmentsOpen] = useState(false);
+  const [segmentQuery, setSegmentQuery] = useState("");
+  const [segmentOptions, setSegmentOptions] = useState<HubSpotSegments>();
+  const [segmentId, setSegmentId] = useState("");
+  const [segmentPermission, setSegmentPermission] = useState(false);
   const workspace = "/workspace/" + encodeURIComponent(brain);
+
+  async function searchSegments(query: string) {
+    setSegmentsOpen(true);
+    setBusy("hubspot");
+    setStatus("");
+    setError("");
+    setSegmentOptions(undefined);
+    setSegmentId("");
+    setSegmentPermission(false);
+    try {
+      setSegmentOptions(
+        await call<HubSpotSegments>(brain, "hubspot", "segments", { query }),
+      );
+    } catch (error) {
+      if (
+        error instanceof SourceError &&
+        error.code === "hubspot_segment_scope"
+      )
+        setSegmentPermission(true);
+      else
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Could not load HubSpot segments.",
+        );
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function take(
     provider: Provider,
-    action: "connect" | "import" | "disconnect",
+    action:
+      | "connect"
+      | "connect-segments"
+      | "import"
+      | "import-segment"
+      | "disconnect",
   ) {
     setBusy(provider);
     setStatus("");
     setError("");
     try {
-      if (action === "connect") {
-        const { url } = await call<{ url: string }>(brain, provider, "connect");
+      if (action === "connect" || action === "connect-segments") {
+        const { url } = await call<{ url: string }>(brain, provider, action);
         window.location.assign(url);
         return;
       }
@@ -176,6 +228,7 @@ export function SourceConnections({
           ),
         );
         setStatus(cards[provider].title + " disconnected.");
+        if (provider === "hubspot") setSegmentsOpen(false);
         return;
       }
       let files: string[] | undefined;
@@ -212,11 +265,15 @@ export function SourceConnections({
         });
         if (!files.length) return;
       }
-      const result = await call<{ pending: number; checked: number }>(
+      const result = await call<{
+        pending: number;
+        checked: number;
+        segment?: string;
+      }>(
         brain,
         provider,
-        "import",
-        files,
+        action,
+        action === "import-segment" ? { segmentId } : { files },
       );
       router.refresh();
       setRows((old) =>
@@ -227,11 +284,13 @@ export function SourceConnections({
         ),
       );
       setStatus(
-        result.pending
-          ? `${result.pending} ${result.pending === 1 ? "finding" : "findings"} ready for owner review.`
-          : result.checked
-            ? "The imported records are up to date."
-            : "No records were available to import.",
+        result.segment
+          ? `Checked ${result.checked} ${result.checked === 1 ? "company" : "companies"} in ${result.segment}. ${result.pending ? `${result.pending} ${result.pending === 1 ? "finding" : "findings"} ready for owner review.` : "The companies and ICP are up to date."}`
+          : result.pending
+            ? `${result.pending} ${result.pending === 1 ? "finding" : "findings"} ready for owner review.`
+            : result.checked
+              ? "The imported records are up to date."
+              : "No records were available to import.",
       );
     } catch (error) {
       setError(
@@ -299,6 +358,20 @@ export function SourceConnections({
               <div className="source-actions">
                 {row.linked ? (
                   <>
+                    {row.provider === "hubspot" && (
+                      <button
+                        type="button"
+                        className="set-button"
+                        disabled={busy !== null || !row.ready}
+                        aria-expanded={segmentsOpen}
+                        onClick={() => {
+                          if (segmentsOpen) setSegmentsOpen(false);
+                          else void searchSegments(segmentQuery);
+                        }}
+                      >
+                        Choose company segment
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="set-button"
@@ -312,14 +385,14 @@ export function SourceConnections({
                           : "Import companies and deals"}
                     </button>
                     <button
-                  type="button"
-                  className="set-button"
-                  disabled={busy !== null || !row.ready}
-                  onClick={() => void take(row.provider, "connect")}
-                >
-                  Reconnect
-                </button>
-                <button
+                      type="button"
+                      className="set-button"
+                      disabled={busy !== null || !row.ready}
+                      onClick={() => void take(row.provider, "connect")}
+                    >
+                      Reconnect
+                    </button>
+                    <button
                       type="button"
                       className="set-button"
                       disabled={busy !== null}
@@ -339,6 +412,100 @@ export function SourceConnections({
                   </button>
                 )}
               </div>
+              {row.provider === "hubspot" && row.linked && segmentsOpen && (
+                <section
+                  className="source-segments"
+                  aria-label="HubSpot company segment import"
+                >
+                  {segmentPermission ? (
+                    <>
+                      <p>
+                        Authorize read access to HubSpot segments to choose
+                        which companies to import.
+                      </p>
+                      <button
+                        type="button"
+                        className="set-button"
+                        disabled={busy !== null}
+                        onClick={() => void take("hubspot", "connect-segments")}
+                      >
+                        Authorize segment access
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void searchSegments(segmentQuery);
+                        }}
+                      >
+                        <label htmlFor="segment-query">
+                          Find a company segment
+                        </label>
+                        <div className="source-segment-controls">
+                          <input
+                            id="segment-query"
+                            type="search"
+                            value={segmentQuery}
+                            maxLength={120}
+                            onChange={(event) => {
+                              setSegmentQuery(event.target.value);
+                              setSegmentId("");
+                            }}
+                          />
+                          <button
+                            className="set-button"
+                            disabled={busy !== null}
+                          >
+                            Find
+                          </button>
+                        </div>
+                      </form>
+                      {segmentOptions ? (
+                        segmentOptions.segments.length ? (
+                          <label>
+                            Company segment
+                            <select
+                              value={segmentId}
+                              onChange={(event) =>
+                                setSegmentId(event.target.value)
+                              }
+                              disabled={busy !== null}
+                            >
+                              <option value="" disabled>
+                                Select a segment
+                              </option>
+                              {segmentOptions.segments.map((segment) => (
+                                <option key={segment.id} value={segment.id}>
+                                  {segment.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        ) : (
+                          <small>No matching company segments.</small>
+                        )
+                      ) : (
+                        busy === "hubspot" && (
+                          <small role="status">Loading segments…</small>
+                        )
+                      )}
+                      {segmentOptions?.more && (
+                        <small>Search by name to narrow the results.</small>
+                      )}
+                      <button
+                        type="button"
+                        className="set-button"
+                        disabled={!segmentId || busy !== null}
+                        onClick={() => void take("hubspot", "import-segment")}
+                      >
+                        Import segment and draft ICP
+                      </button>
+                    </>
+                  )}
+                </section>
+              )}
             </section>
           );
         })}

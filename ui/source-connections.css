@@ -68,3 +68,18 @@
 .source-review a:hover {
   color: var(--select);
 }
+.source-segments {
+  flex-basis: 100%;
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.source-segments > .set-button {
+  justify-self: start;
+}
+.source-segment-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

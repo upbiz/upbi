@@ -8,6 +8,7 @@ const hubScopes = [
   "crm.objects.companies.read",
   "crm.objects.deals.read",
 ];
+export const hubspotSegmentScope = "crm.lists.read";
 export const providerNames = { drive: "Google Drive", hubspot: "HubSpot" };
 export function connectorConfig(provider: Provider) {
   const drive = provider === "drive";
@@ -76,8 +77,11 @@ async function request(url: string, init: RequestInit) {
   }
 }
 async function json(url: string, init: RequestInit): Promise<unknown> {
+  return readJson(await request(url, init));
+}
+async function readJson(response: Response): Promise<unknown> {
   try {
-    return JSON.parse(await readBounded(await request(url, init)));
+    return JSON.parse(await readBounded(response));
   } catch (error) {
     if (error instanceof HttpError) throw error;
     throw upstream();
@@ -150,6 +154,7 @@ export type SourceItem = {
   excerpt: string;
   url?: string;
   related?: string[];
+  kind?: "ICP";
 };
 const clean = (s: string, max: number) =>
   s
@@ -218,28 +223,57 @@ export async function driveItem(
     url: "https://drive.google.com/open?id=" + file,
   };
 }
-const hsId = z.string().regex(/^\d{1,30}$/);
-const crmList = z.object({
-  results: z
-    .array(
-      z.object({
-        id: hsId,
-        properties: z.record(z.string(), z.string().nullable()),
-        associations: z
-          .object({
-            companies: z
-              .object({ results: z.array(z.object({ id: hsId })) })
-              .optional(),
-          })
-          .optional(),
-      }),
-    )
-    .max(50),
+export const hubspotId = z.string().regex(/^\d{1,30}$/);
+const hubspotNumericId = z
+  .union([hubspotId, z.number().int().nonnegative()])
+  .transform(String);
+const hubCompany = "0-2";
+const hubListBase = "https://api.hubapi.com/crm/lists/2026-09";
+const companyProperties = ["name", "domain", "industry", "city"];
+const crmRecord = z.object({
+  id: hubspotId,
+  properties: z.record(z.string(), z.string().nullable()),
+  associations: z
+    .object({
+      companies: z
+        .object({ results: z.array(z.object({ id: hubspotId })) })
+        .optional(),
+    })
+    .optional(),
 });
+const crmList = z.object({ results: z.array(crmRecord).max(50) });
+
+function hubspotRecord(
+  item: z.infer<typeof crmRecord>,
+  company: boolean,
+  account?: string,
+): SourceItem {
+  const p = item.properties;
+  const title =
+    clean((company ? p.name : p.dealname) ?? "", 115) ||
+    (company ? "HubSpot company" : "HubSpot deal");
+  const detail = company
+    ? [p.domain, p.industry, p.city]
+    : [p.dealstage, p.closedate?.slice(0, 10)];
+  const value = clean([title, ...detail.filter(Boolean)].join(" · "), 550);
+  return {
+    key: (company ? "company:" : "deal:") + item.id,
+    title,
+    value,
+    excerpt: value,
+    url:
+      account && hubspotId.safeParse(account).success
+        ? `https://app.hubspot.com/contacts/${account}/record/${company ? hubCompany : "0-3"}/${item.id}`
+        : undefined,
+    related: item.associations?.companies?.results.map(
+      (c) => "company:" + c.id,
+    ),
+  };
+}
 export async function hubspotItems(tokens: Credentials) {
   const base = "https://api.hubapi.com/crm/v3/objects/";
   const paths = {
-    companies: "companies?limit=50&properties=name,domain,industry,city",
+    companies: "companies?limit=50&properties=" + companyProperties.join(","),
     deals:
       "deals?limit=50&properties=dealname,dealstage,closedate&associations=companies",
   } as const;
@@ -249,40 +283,180 @@ export async function hubspotItems(tokens: Credentials) {
         await json(base + paths[type], bearer(tokens.access)),
       );
       if (!parsed.success) throw upstream();
-      return parsed.data.results.map((item): SourceItem => {
-        const company = type === "companies";
-        const p = item.properties;
-        const title =
-          clean((company ? p.name : p.dealname) ?? "", 115) ||
-          "HubSpot " + (company ? "company" : "deal");
-        const detail = company
-          ? [p.domain, p.industry, p.city]
-          : [p.dealstage, p.closedate?.slice(0, 10)];
-        const value = clean(
-          [title, ...detail.filter(Boolean)].join(" · "),
-          550,
-        );
-        const root =
-          tokens.account && hsId.safeParse(tokens.account).success
-            ? "https://app.hubspot.com/contacts/" +
-              tokens.account +
-              "/record/" +
-              (company ? "0-2" : "0-3") +
-              "/" +
-              item.id
-            : undefined;
-        return {
-          key: (company ? "company:" : "deal:") + item.id,
-          title,
-          value,
-          excerpt: value,
-          url: root,
-          related: item.associations?.companies?.results.map(
-            (c) => "company:" + c.id,
-          ),
-        };
-      });
+      return parsed.data.results.map((item) =>
+        hubspotRecord(item, type === "companies", tokens.account),
+      );
     }),
   );
   return results.flat();
+}
+
+const segmentSchema = z.object({
+  listId: hubspotNumericId,
+  name: z.string().min(1),
+  objectTypeId: z.string(),
+});
+const segmentSearch = z.object({
+  lists: z.array(segmentSchema).max(50),
+  hasMore: z.boolean().optional(),
+});
+const segmentMemberships = z.object({
+  results: z.array(z.object({ recordId: hubspotNumericId })).max(100),
+  paging: z
+    .object({
+      next: z.object({ after: z.string().min(1).max(1000) }).optional(),
+    })
+    .optional(),
+});
+const companyBatch = z.object({
+  status: z.literal("COMPLETE"),
+  results: z.array(crmRecord).max(100),
+});
+const hubspotBody = (access: string, body: unknown) => ({
+  method: "POST",
+  headers: { ...bearer(access).headers, "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+async function segmentJson(access: string, path: string, body?: unknown) {
+  const response = await request(
+    hubListBase + path,
+    body ? hubspotBody(access, body) : bearer(access),
+  );
+  if (response.status === 401 || response.status === 403)
+    throw new HttpError(
+      409,
+      "hubspot_segment_scope",
+      "Authorize segment access in HubSpot to choose a company segment.",
+    );
+  if (response.status === 404 && path !== "/search")
+    throw new HttpError(
+      404,
+      "hubspot_segment_missing",
+      "This HubSpot segment is unavailable. Search again.",
+    );
+  return readJson(response);
+}
+
+export async function hubspotSegments(access: string, query: string) {
+  const parsed = segmentSearch.safeParse(
+    await segmentJson(access, "/search", {
+      objectTypeId: hubCompany,
+      count: 50,
+      ...(query ? { query } : {}),
+    }),
+  );
+  if (!parsed.success) throw upstream();
+  return {
+    segments: parsed.data.lists
+      .filter((row) => row.objectTypeId === hubCompany)
+      .map((row) => ({ id: row.listId, name: row.name })),
+    more: parsed.data.hasMore ?? false,
+  };
+}
+
+export async function hubspotSegmentItems(tokens: Credentials, id: string) {
+  if (!hubspotId.safeParse(id).success) throw bad();
+  const info = z
+    .object({ list: segmentSchema })
+    .safeParse(await segmentJson(tokens.access, "/" + id));
+  if (!info.success) throw upstream();
+  const segment = info.data.list;
+  if (segment.listId !== id || segment.objectTypeId !== hubCompany)
+    throw new HttpError(
+      422,
+      "hubspot_segment_type",
+      "Choose a HubSpot company segment.",
+    );
+  const ids = new Set<string>();
+  let cursor: string | undefined;
+  for (let page = 0; page < 5; page++) {
+    const params = new URLSearchParams({ limit: "100" });
+    if (cursor) params.set("after", cursor);
+    const members = segmentMemberships.safeParse(
+      await segmentJson(tokens.access, `/${id}/memberships?${params}`),
+    );
+    if (!members.success) throw upstream();
+    for (const member of members.data.results) ids.add(member.recordId);
+    cursor = members.data.paging?.next?.after;
+    if (!cursor) break;
+  }
+  if (cursor)
+    throw new HttpError(
+      422,
+      "hubspot_segment_limit",
+      "Choose a company segment with at most 500 members.",
+    );
+  const members = [...ids];
+  const batches = Array.from(
+    { length: Math.ceil(members.length / 100) },
+    (_, i) => members.slice(i * 100, (i + 1) * 100),
+  );
+  const companies = (
+    await Promise.all(
+      batches.map(async (batch) => {
+        const records = companyBatch.safeParse(
+          await json(
+            "https://api.hubapi.com/crm/objects/2026-03/companies/batch/read",
+            hubspotBody(tokens.access, {
+              properties: companyProperties,
+              inputs: batch.map((id) => ({ id })),
+            }),
+          ),
+        );
+        if (!records.success) throw upstream();
+        const requested = new Set(batch);
+        return records.data.results.filter((row) => requested.has(row.id));
+      }),
+    )
+  ).flat();
+  const records = companies.map((row) =>
+    hubspotRecord(row, true, tokens.account),
+  );
+  const observed = (key: "industry" | "city") =>
+    [
+      ...new Set(
+        companies
+          .map((c) => clean(c.properties[key] ?? "", 80))
+          .filter(Boolean),
+      ),
+    ]
+      .sort()
+      .slice(0, 5)
+      .join(", ");
+  const name = clean(segment.name, 105);
+  const industry = observed("industry"),
+    cities = observed("city");
+  const value = clean(
+    [
+      `Candidate audience from HubSpot segment “${name}”. ${records.length} ${records.length === 1 ? "company" : "companies"} observed.`,
+      industry && `Reported industries: ${industry}.`,
+      cities && `Reported cities: ${cities}.`,
+    ]
+      .filter(Boolean)
+      .join(" "),
+    550,
+  );
+  const profile: SourceItem = {
+    key: "segment:" + id,
+    kind: "ICP",
+    title: "ICP · " + name,
+    value,
+    excerpt: clean(
+      [
+        value,
+        ...records
+          .map((record) => record.title)
+          .sort()
+          .slice(0, 15),
+      ].join("\n"),
+      2300,
+    ),
+    url:
+      tokens.account && hubspotId.safeParse(tokens.account).success
+        ? `https://app.hubspot.com/contacts/${tokens.account}/objectLists/${id}/`
+        : undefined,
+    related: records.map((record) => record.key).sort(),
+  };
+  return { name, companies: records, profile };
 }

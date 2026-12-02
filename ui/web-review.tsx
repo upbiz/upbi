@@ -91,7 +91,11 @@ export function RecordReview({
         <fieldset className="audience-choices">
           <legend>Apps after approval</legend>
           {b.grants
-            .filter((g) => r.kind === "Fact" || g.readRecordIds.includes(r.id))
+            .filter(
+              (g) =>
+                ["Fact", "ICP"].includes(r.kind) ||
+                g.readRecordIds.includes(r.id),
+            )
             .map((g) => (
               <label key={g.id}>
                 <input

@@ -11,6 +11,7 @@ import { requireOwner } from "../site-access";
 import {
   connectorConfig,
   exchange,
+  hubspotSegmentScope,
   providerId,
   type Credentials,
   type Provider,
@@ -102,6 +103,7 @@ export async function beginConnection(
   brain: string,
   actor: string,
   provider: Provider,
+  segments = false,
 ) {
   await lockBrain(db, brain);
   await requireOwner(db, brain, actor);
@@ -134,6 +136,8 @@ export async function beginConnection(
       createHash("sha256").update(verifier).digest("base64url"),
     );
   }
+  if (provider === "hubspot" && segments)
+    url.searchParams.set("optional_scope", hubspotSegmentScope);
   return url.toString();
 }
 

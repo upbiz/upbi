@@ -22,7 +22,10 @@ An owner can select up to 10 supported files per import. UPBI reads Google Docs 
 
 1. Register an OAuth app and a test account or permitted installation. Add `https://your-upbi.example/api/source-connections/hubspot/callback` as the redirect URI.
 2. In the app's required scopes, configure `oauth`, `crm.objects.companies.read`, and `crm.objects.deals.read`. Set `HUBSPOT_CLIENT_ID` and `HUBSPOT_CLIENT_SECRET` from the OAuth registration.
+3. Add `crm.lists.read` as an optional scope for the company segment picker. In UPBI, select **Choose company segment**, then **Authorize segment access** if prompted.
 
 An owner can import the first 50 companies and first 50 deals on demand. Only the requested properties and deal-to-company associations are imported. An association creates a graph link when both endpoints have been imported. Repeat the import to pick up changes from the same CRM account.
+
+**Import segment and draft ICP** reads only companies in the selected HubSpot segment, up to 500 members. The import creates or updates a separate ideal customer profile (ICP) candidate for that segment, cites its source, and links the observed member companies. Owners can find it under **Marketing and sales → Ideal customer profiles** in the Knowledge index. Reimporting a segment keeps its record ID and proposes changes for review. An approved ICP value stays in use until the owner approves a revision. A company that leaves the segment loses that membership link. Its existing knowledge record stays in the brain.
 
 [HubSpot OAuth setup](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/oauth/working-with-oauth)

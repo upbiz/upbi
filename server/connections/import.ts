@@ -7,6 +7,7 @@ import { connectionToken } from "./oauth";
 import {
   driveItem,
   hubspotItems,
+  hubspotSegmentItems,
   providerNames,
   type Provider,
 } from "./providers";
@@ -16,13 +17,18 @@ export async function importSource(
   actor: string,
   provider: Provider,
   files: string[],
+  segmentId?: string,
 ) {
   const observedAt = new Date();
   const { tokens, generation } = await transaction((db) =>
     connectionToken(db, brain, actor, provider),
   );
-  const items =
-    provider === "drive"
+  const segment = segmentId
+    ? await hubspotSegmentItems(tokens, segmentId)
+    : undefined;
+  const items = segment
+    ? [...segment.companies, segment.profile]
+    : provider === "drive"
       ? await Promise.all(
           [...new Set(files)].map((file) => driveItem(tokens.access, file)),
         )
@@ -76,6 +82,7 @@ export async function importSource(
         value: item.value,
         excerpt: item.excerpt,
         url: item.url,
+        ...(item.kind === "ICP" ? { members: item.related } : {}),
       });
       if (old?.fingerprint === fingerprint) {
         await db.query(
@@ -94,7 +101,7 @@ export async function importSource(
         db,
         brain,
         `source:${provider}:${external}`,
-        "Fact",
+        item.kind ?? "Fact",
         item.title,
         item.value,
         source,
@@ -143,7 +150,11 @@ export async function importSource(
       pending++;
     }
     for (const item of items) {
-      if (provider !== "hubspot" || !item.key.startsWith("deal:")) continue;
+      if (
+        provider !== "hubspot" ||
+        (!item.key.startsWith("deal:") && item.kind !== "ICP")
+      )
+        continue;
       const external = key(item.key),
         from = ids.get(external);
       if (
@@ -159,8 +170,15 @@ export async function importSource(
         const to = ids.get(key(company));
         if (to)
           await db.query(
-            "INSERT INTO source_connector_edges VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
-            [brain, from, to],
+            "INSERT INTO source_connector_edges(brain,from_id,to_id,label) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+            [
+              brain,
+              from,
+              to,
+              item.kind === "ICP"
+                ? "Member of source segment"
+                : "Associated in HubSpot",
+            ],
           );
       }
     }
@@ -168,6 +186,10 @@ export async function importSource(
       "UPDATE source_connections SET imported_at=greatest(imported_at,$3) WHERE brain=$1 AND provider=$2",
       [brain, provider, observedAt],
     );
-    return { pending, checked: items.length };
+    return {
+      pending,
+      checked: segment?.companies.length ?? items.length,
+      ...(segment ? { segment: segment.name } : {}),
+    };
   });
 }
