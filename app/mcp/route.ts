@@ -6,31 +6,44 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { resourceAccess } from "@/server/auth";
 import { enabledTools, invoke } from "@/server/assistant";
-import { HttpError, forbidden } from "@/server/common";
+import { HttpError, forbidden, invalid } from "@/server/common";
 import { problem } from "@/server/http";
 import { limitedJson } from "@/server/requests";
 export const dynamic = "force-dynamic";
+const discovery = new Set([
+  "initialize",
+  "notifications/initialized",
+  "ping",
+  "tools/list",
+]);
 export async function POST(req: Request) {
   try {
     const base = new URL(process.env.UPBI_BASE_URL!);
     if (req.headers.has("origin") && req.headers.get("origin") !== base.origin)
       throw forbidden();
-    const grant = await resourceAccess(req);
+    const grant = req.headers.has("authorization")
+      ? await resourceAccess(req)
+      : null;
+    if (!grant && !req.body) throw invalid();
+    const message = await limitedJson(req);
+    if (!grant && !discovery.has(message.method)) throw invalid();
     const server = new Server(
       { name: "UPBI", version: "1.0.0" },
       { capabilities: { tools: {} } },
     );
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
       tools: enabledTools(grant).map(
-        ({ name, description, inputSchema, write }) => ({
+        ({ name, description, inputSchema, scopes, write }) => ({
           name,
           description,
           inputSchema,
           annotations: { readOnlyHint: !write, destructiveHint: false },
+          _meta: { securitySchemes: [{ type: "oauth2", scopes }] },
         }),
       ),
     }));
     server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
+      if (!grant) throw invalid();
       try {
         return {
           content: [
@@ -63,7 +76,7 @@ export async function POST(req: Request) {
     });
     await server.connect(transport);
     return await transport.handleRequest(req, {
-      parsedBody: await limitedJson(req),
+      parsedBody: message,
     });
   } catch (e) {
     const res = problem(e);

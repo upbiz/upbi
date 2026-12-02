@@ -20,6 +20,7 @@ function tool(
   return {
     name,
     scope,
+    scopes: scope === "scan:write" ? ["brain:read", scope] : [scope],
     write,
     description,
     inputSchema: {
@@ -172,10 +173,10 @@ export const toolDefinitions = [
     true,
   ),
 ];
-export function enabledTools(g: Access) {
+export function enabledTools(g: Access | null) {
   return toolDefinitions.filter(
     (t) =>
-      g.scopes.includes(t.scope) &&
+      (!g || t.scopes.every((scope) => g.scopes.includes(scope))) &&
       (!t.write || process.env.UPBI_MCP_WRITES === "1"),
   );
 }

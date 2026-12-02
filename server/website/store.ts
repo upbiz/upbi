@@ -284,25 +284,6 @@ export async function rescan(
     url = next;
   }
   if (!url) throw bad();
-  if (input && !m.site_key) {
-    ownerOnly(m);
-    const site = siteKey(url);
-    await lockBrain(db, m.issuer + "/" + site);
-    const other = await db.query(
-      "SELECT 1 FROM website_brains WHERE issuer=$1 AND site_key=$2 AND brain<>$3",
-      [m.issuer, site, brain],
-    );
-    if (other.rowCount)
-      throw new HttpError(
-        409,
-        "site_binding",
-        "This website already has a brain. Open it to continue.",
-      );
-    await db.query("UPDATE website_brains SET site_key=$2 WHERE brain=$1", [
-      brain,
-      site,
-    ]);
-  }
   const busy = await db.query(
     "SELECT 1 FROM website_pages WHERE brain=$1 AND run_id=$2 AND status IN ('queued','reading') LIMIT 1",
     [brain, m.run_id],

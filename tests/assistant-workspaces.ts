@@ -475,6 +475,25 @@ async function checkAssistantHandoff() {
   const first = await consent(brain, "scan-first", [brain]);
   const second = await consent(brain, "scan-resumer", [brain]);
   const job = await startReader(brain, first, fixtureUrls);
+  const manual = await pool().query(
+    "SELECT start_url,site_key FROM website_brains WHERE brain=$1",
+    [brain],
+  );
+  assert.equal(manual.rows[0].start_url, fixtureUrls.home);
+  assert.equal(manual.rows[0].site_key, null);
+  const publicBrain = await transaction((db) =>
+    startCompany(db, selfOrigin, cloudActor, { website: fixtureUrls.home }),
+  );
+  assert.notEqual(publicBrain, brain);
+  assert.equal(
+    (
+      await pool().query(
+        "SELECT role FROM website_members WHERE brain=$1 AND actor=$2",
+        [publicBrain, cloudActor],
+      )
+    ).rows[0].role,
+    "contributor",
+  );
   let nativeInvoked = 0;
   await scanNext(brain, selfActor, async (raw, h, k) => {
     nativeInvoked++;

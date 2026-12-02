@@ -5,7 +5,8 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
 import { Pool } from "pg";
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { connectAssistant } from "../clients/assistant/cli";
 import { authorizeCLI } from "../clients/assistant/oauth";
 import {
@@ -147,6 +148,23 @@ async function main() {
     ).then((r) => r.json());
     assert.equal(discovery.resource, endpoint.href);
     assert.deepEqual(discovery.authorization_servers, [origin + "/api/auth"]);
+    const browserHost = new Client({ name: "discovery-fixture", version: "1" });
+    clients.push(browserHost);
+    await browserHost.connect(new StreamableHTTPClientTransport(endpoint));
+    const descriptions = (await browserHost.listTools()).tools;
+    assert.deepEqual(
+      descriptions.find((t) => t.name === "get_context")?._meta
+        ?.securitySchemes,
+      [{ type: "oauth2", scopes: ["brain:read"] }],
+    );
+    assert.deepEqual(
+      descriptions.find((t) => t.name === "start_scan")?._meta?.securitySchemes,
+      [{ type: "oauth2", scopes: ["brain:read", "scan:write"] }],
+    );
+    await assert.rejects(
+      browserHost.callTool({ name: "get_context", arguments: {} }),
+    );
+    assert.equal(mcpStatuses.at(-1), 401);
     const email = "owner@example.invalid";
     assert.equal(
       (
