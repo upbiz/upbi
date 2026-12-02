@@ -13,6 +13,7 @@ Demo JSON v1 is a standalone document. Export either bundled example from the ed
 | `name`, `category`, `website` | Labels shown in onboarding. Use a fictional `.example` hostname. |
 | `sources` | Sources in reveal order. Each entry has a `title` and a sample page `path`, or `null` for a simulated owner import. |
 | `fields` | Field placement `id` from the published catalog, sample display `value`, and zero-based `source` index. The catalog supplies field names and graph relationships. |
+| `relationships` | Optional named links between populated field IDs. Each entry has `from`, `to`, and `label`. A link appears after both fields are revealed, with collapsed fields represented by their cards. |
 | `scenario` | The assistant’s title, prompt and action, selectable `grants`, scripted `results`, and optional `skill` with a missing-input question and a draft. |
 
 A result lists the field IDs it cites in `fields`. Text such as `{{fld_0079}}` displays the current sample value. The assistant shows a result only when the visitor grants all its cited fields. The Skill dry run also requires its cited field.

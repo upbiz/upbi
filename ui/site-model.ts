@@ -2,6 +2,7 @@ import type { WebsiteBrain, WebRecord } from "@/server/website/types";
 import type { GraphEdge, GraphNode } from "./graph";
 import sample from "@/docs/contract/examples/daybreak-support.json";
 import { demoGraph, demoIndex } from "./demo-graph";
+import { arrangeGraph, graphSeed } from "./graph-layout";
 export const recordTitle = (r: WebRecord) =>
   r.kind === "Company" || r.kind === "Offering" || r.kind === "Location"
     ? r.value || r.label
@@ -28,11 +29,23 @@ export function websiteGraph(b: WebsiteBrain, selected = "") {
     return demoGraph(b.name, demoIndex(fields), selected, b.id);
   }
   const nodes: GraphNode[] = [
-      { id: b.id, label: short(b.name), x: 0, y: 0, kind: "company" },
+      {
+        id: b.id,
+        label: short(b.name),
+        hint: b.name,
+        x: 0,
+        y: 0,
+        kind: "company",
+      },
     ],
     edges: GraphEdge[] = [];
   const pages = b.pages,
     records = b.records.filter((r) => r.id !== b.id);
+  const byPage = new Map<string, GraphNode>();
+  const offset = (key: string, distance: number) => {
+    const angle = graphSeed(b.id + ":" + key) * Math.PI * 2;
+    return { x: distance * Math.cos(angle), y: distance * Math.sin(angle) };
+  };
   pages.forEach((p, i) => {
     const path = new URL(p.url),
       name =
@@ -43,14 +56,19 @@ export function websiteGraph(b: WebsiteBrain, selected = "") {
               .filter(Boolean)
               .pop()
               ?.replace(/[-_]/g, " ") || p.title;
-    nodes.push({
+    const parent = p.parentId ? byPage.get(p.parentId) : undefined;
+    const delta =
+      i === 0 ? { x: -175, y: 20 } : offset(p.id, parent ? 150 : 230);
+    const node = {
       id: p.id,
       label: short(name),
       hint: p.title,
-      x: i === 0 ? -220 : -445 - Math.floor((i - 1) / 4) * 185,
-      y: i === 0 ? 0 : (((i - 1) % 4) - 1) * 105,
+      x: (parent?.x ?? 0) + delta.x,
+      y: (parent?.y ?? 0) + delta.y,
       kind: "evidence",
-    });
+    };
+    nodes.push(node);
+    byPage.set(p.id, node);
     edges.push({
       from:
         p.parentId && pages.some((x) => x.id === p.parentId)
@@ -60,18 +78,18 @@ export function websiteGraph(b: WebsiteBrain, selected = "") {
       relation: p.parentId ? "links to" : "website",
     });
   });
-  const ordered = records;
-  ordered.forEach((r, i) => {
-    const slot = i % 5,
-      col = Math.floor(i / 5);
-    const x = 205 + col * 195 + (slot === 1 || slot === 3 ? 50 : 0),
-      y = [0, -120, 120, -230, 230][slot];
+  records.forEach((r) => {
+    const citations = pages.filter((p) =>
+      r.findings.some((f) => f.url === p.url),
+    );
+    const source = citations[0] && byPage.get(citations[0].id);
+    const point = offset(r.id, source ? 110 : 155 + graphSeed(r.id) * 100);
     nodes.push({
       id: r.id,
       label: short(recordTitle(r)),
       hint: recordTitle(r),
-      x,
-      y,
+      x: (source?.x ?? 45) + point.x,
+      y: (source?.y ?? 0) + point.y,
       kind:
         r.id === b.questionId && !r.approved
           ? "rule"
@@ -91,12 +109,15 @@ export function websiteGraph(b: WebsiteBrain, selected = "") {
             ? "operates"
             : "about",
     });
-    for (const p of pages.filter((p) =>
-      r.findings.some((f) => f.url === p.url),
-    ))
-      edges.push({ from: p.id, to: r.id, relation: "mentions" });
+    for (const p of citations)
+      edges.push({
+        from: p.id,
+        to: r.id,
+        relation: "Source for this record",
+        semantic: true,
+      });
   });
-  return { nodes, edges };
+  return { nodes: arrangeGraph(nodes, edges), edges };
 }
 const b = sample.business,
   o = sample.offerings[0],

@@ -53,6 +53,16 @@ export const demoSchema = z
       )
       .min(1)
       .max(401),
+    relationships: z
+      .array(
+        z.strictObject({
+          from: fieldId,
+          to: fieldId,
+          label: text(100),
+        }),
+      )
+      .max(30)
+      .optional(),
     scenario: z.strictObject({
       title: text(96),
       prompt: text(600),
@@ -76,6 +86,16 @@ export const demoSchema = z
   })
   .superRefine((demo, ctx) => {
     const known = new Set(demo.fields.map((f) => f.id));
+    if (
+      demo.relationships?.some(
+        ({ from, to }) => from === to || !known.has(from) || !known.has(to),
+      )
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["relationships"],
+        message: "Link two different populated fields.",
+      });
     if (
       known.size !== demo.fields.length ||
       demo.fields.some((f) => f.source >= demo.sources.length)

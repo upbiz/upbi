@@ -439,6 +439,18 @@
     {"id":"fld_0400","value":"Studio director","source":11},
     {"id":"fld_0401","value":"Route pilot ledger","source":11}
   ],
+  "relationships": [
+    {"from":"fld_0041","to":"fld_0011","label":"Prepared at the Ballard studio"},
+    {"from":"fld_0041","to":"fld_0160","label":"Delivered on the Thursday route"},
+    {"from":"fld_0079","to":"fld_0041","label":"Matches the intended customer"},
+    {"from":"fld_0124","to":"fld_0079","label":"Uses the ideal customer profile"},
+    {"from":"fld_0124","to":"fld_0106","label":"Follows the studio’s voice"},
+    {"from":"fld_0055","to":"fld_0279","label":"Billed under recurring office terms"},
+    {"from":"fld_0135","to":"fld_0150","label":"Supplies stems for the quality check"},
+    {"from":"fld_0170","to":"fld_0160","label":"Routes eligible requests to Thursday delivery"},
+    {"from":"fld_0202","to":"fld_0160","label":"Uses the Thursday handoff"},
+    {"from":"fld_0334","to":"fld_0135","label":"Affects sourced stems"}
+  ],
   "scenario": {
     "title": "Research local prospects",
     "prompt": "Which Seattle accounts should we research for our weekly office flowers?",

@@ -26,7 +26,7 @@ import {
   type DemoField,
   type DemoDefinition,
 } from "./demo-schema";
-import { demoGraph, demoIndex, type Branch } from "./demo-graph";
+import { demoGraph, demoIndex, shownGraph, type Branch } from "./demo-graph";
 import {
   DemoAssistant,
   emptyAssistant,
@@ -141,12 +141,23 @@ export function DemoWorkspace({
     [records, stage],
   );
   const branches = useMemo(() => demoIndex(fields), [fields]);
-  const graph = useMemo(
+  const allBranches = useMemo(() => demoIndex(records), [records]);
+  const completeGraph = useMemo(
     () =>
       business
-        ? demoGraph(business.name, branches, selected)
+        ? demoGraph(
+            business.name,
+            allBranches,
+            selected,
+            undefined,
+            business.relationships,
+          )
         : { nodes: [], edges: [] },
-    [business, branches, selected],
+    [business, allBranches, selected],
+  );
+  const graph = useMemo(
+    () => shownGraph(completeGraph, branches),
+    [completeGraph, branches],
   );
   const currentField = fields.find((f) => f.id === selected);
   const branch = branches.find((b) => selected.startsWith(b.id));

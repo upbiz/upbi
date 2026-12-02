@@ -1,5 +1,6 @@
 import type { GraphEdge, GraphNode } from "./graph";
-import type { DemoField } from "./demo-schema";
+import type { DemoDefinition, DemoField } from "./demo-schema";
+import { arrangeGraph, graphSeed } from "./graph-layout";
 type GraphField = Pick<DemoField, "id" | "label" | "path" | "value">;
 
 export type Branch = {
@@ -42,105 +43,212 @@ export function demoIndex<T extends GraphField>(fields: T[]) {
 }
 
 const origin = "demo-company";
-const polar = (radius: number, angle: number) => ({
-  x: radius * Math.cos(angle),
-  y: radius * Math.sin(angle),
-});
+type Relationship = NonNullable<DemoDefinition["relationships"]>[number];
 
 export function demoGraph(
   name: string,
   branches: Branch[],
   selected: string,
   company = origin,
+  relationships: Relationship[] = [],
 ) {
-  const focus = branches.find(
-    (branch) =>
-      selected.startsWith(branch.id) ||
-      branch.collections.some((group) =>
-        group.cards.some((card) => card.fields.some((f) => f.id === selected)),
+  const byField = new Map(
+    branches.flatMap((branch) =>
+      branch.collections.flatMap((group) =>
+        group.cards.flatMap((card) =>
+          card.fields.map(
+            (field) => [field.id, { branch, group, card }] as const,
+          ),
+        ),
       ),
+    ),
   );
+  const focus =
+    byField.get(selected)?.branch ??
+    branches.find(
+      (branch) =>
+        selected === branch.id || selected.startsWith(branch.id + "/"),
+    );
+  const focusedCard = focus?.collections
+    .flatMap((group) => group.cards)
+    .find(
+      (card) =>
+        selected === card.id ||
+        card.fields.some((field) => field.id === selected),
+    );
+  const relatedCards = new Set<string>();
+  if (focus) {
+    for (const link of relationships) {
+      const from = byField.get(link.from),
+        to = byField.get(link.to);
+      if (!from || !to) continue;
+      if (focusedCard ? from.card === focusedCard : from.branch === focus)
+        relatedCards.add(to.card.id);
+      if (focusedCard ? to.card === focusedCard : to.branch === focus)
+        relatedCards.add(from.card.id);
+    }
+  }
   const nodes: GraphNode[] = [
     { id: company, label: name, x: 0, y: 0, kind: "company" },
   ];
   const edges: GraphEdge[] = [];
+  const placement = new Map(nodes.map((node) => [node.id, node]));
+  const seed = (key: string) => graphSeed(name + "|" + key);
   const append = (
     id: string,
-    label: string,
+    title: string,
     kind: string,
     radius: number,
     angle: number,
     from: string,
-    relation: string,
-    hint = label,
+    showLabel: boolean,
   ) => {
-    nodes.push({ id, label, kind, ...polar(radius, angle), hint });
-    edges.push({ from, to: id, relation });
+    const parent = placement.get(from)!;
+    const node = {
+      id,
+      label: showLabel ? title : "",
+      kind,
+      hint: title,
+      x: parent.x + radius * Math.cos(angle),
+      y: parent.y + radius * Math.sin(angle),
+    };
+    nodes.push(node);
+    placement.set(id, node);
+    edges.push({ from, to: id });
   };
-  const visible = focus ? [focus] : branches;
+  const visible = focus
+    ? [
+        focus,
+        ...branches.filter(
+          (branch) =>
+            branch !== focus &&
+            branch.collections.some((group) =>
+              group.cards.some((card) => relatedCards.has(card.id)),
+            ),
+        ),
+      ]
+    : branches;
   visible.forEach((branch, index) => {
     const step = (Math.PI * 2) / Math.max(visible.length, 1);
-    const angle = -Math.PI / 2 + index * step;
+    const angle =
+      index * step + (seed(branch.id + ":angle") - 0.5) * step * 0.9 + 0.25;
     append(
       branch.id,
       branch.name,
       "attribute",
-      focus ? 106 : 315,
+      (focus ? 110 : 112) + seed(branch.id + ":distance") * (focus ? 65 : 225),
       angle,
       company,
-      "Function",
+      true,
     );
-    branch.collections.forEach((group, groupIndex) => {
-      const spread = focus ? Math.PI * 1.65 : Math.min(step * 0.73, 0.38);
+    const groups = branch.collections.filter(
+      (group) =>
+        !focus ||
+        branch === focus ||
+        group.cards.some((card) => relatedCards.has(card.id)),
+    );
+    groups.forEach((group, groupIndex) => {
+      const spread = focus && branch === focus ? 5.4 : 2.6;
       const groupAngle =
         angle +
-        ((groupIndex - (branch.collections.length - 1) / 2) * spread) /
-          branch.collections.length;
+        ((groupIndex - (groups.length - 1) / 2) * spread) / groups.length +
+        (seed(group.id + ":angle") - 0.5) * 0.7;
       append(
         group.id,
-        focus ? group.name : "",
+        group.name,
         "rule",
-        focus ? 240 : 405,
+        82 + seed(group.id + ":distance") * 76,
         groupAngle,
         branch.id,
-        "Collection",
-        group.name,
+        Boolean(focus),
       );
-      group.cards.forEach((card, cardIndex) => {
+      const cards = group.cards.filter(
+        (card) => !focus || branch === focus || relatedCards.has(card.id),
+      );
+      cards.forEach((card, cardIndex) => {
         const cardAngle =
           groupAngle +
-          (cardIndex - (group.cards.length - 1) / 2) * (focus ? 0.35 : 0.045);
+          (cardIndex - (cards.length - 1) / 2) * 1.14 +
+          (seed(card.id + ":angle") - 0.5) * 1.35;
         append(
           card.id,
-          focus ? card.name : "",
+          card.name,
           "offer",
-          focus ? 388 : 458 + (cardIndex % 2) * 26,
+          58 + seed(card.id + ":distance") * 70,
           cardAngle,
           group.id,
-          "Card",
-          card.name,
+          Boolean(focus),
         );
-        if (
-          selected === card.id ||
-          card.fields.some((f) => f.id === selected)
-        ) {
+        if (card === focusedCard) {
           card.fields.forEach((field, offset) => {
             const fieldAngle =
-              cardAngle + (offset - (card.fields.length - 1) / 2) * 0.14;
+              cardAngle +
+              (offset - (card.fields.length - 1) / 2) * 0.61 +
+              (seed(field.id + ":angle") - 0.5) * 0.4;
             append(
               field.id,
-              "",
+              field.label,
               "field",
-              504 + (offset % 2) * 38,
+              47 + seed(field.id + ":distance") * 49,
               fieldAngle,
               card.id,
-              "Field",
-              field.label,
+              false,
             );
           });
         }
       });
     });
   });
-  return { nodes, edges };
+  const seen = new Set<string>();
+  for (const link of relationships) {
+    const from = placement.has(link.from)
+      ? link.from
+      : byField.get(link.from)?.card.id;
+    const to = placement.has(link.to) ? link.to : byField.get(link.to)?.card.id;
+    if (
+      !from ||
+      !to ||
+      from === to ||
+      !placement.has(from) ||
+      !placement.has(to)
+    )
+      continue;
+    const pair = [from, to].sort().join("\0");
+    if (seen.has(pair)) continue;
+    seen.add(pair);
+    edges.push({
+      from,
+      to,
+      relation: link.label,
+      semantic: true,
+      revealWith: [link.from, link.to],
+    });
+  }
+  return { nodes: arrangeGraph(nodes, edges), edges };
+}
+
+export function shownGraph(
+  graph: ReturnType<typeof demoGraph>,
+  branches: Branch[],
+) {
+  const ids = new Set([origin]);
+  for (const branch of branches) {
+    ids.add(branch.id);
+    for (const group of branch.collections) {
+      ids.add(group.id);
+      for (const card of group.cards) {
+        ids.add(card.id);
+        for (const field of card.fields) ids.add(field.id);
+      }
+    }
+  }
+  return {
+    nodes: graph.nodes.filter((node) => ids.has(node.id)),
+    edges: graph.edges.filter(
+      (edge) =>
+        ids.has(edge.from) &&
+        ids.has(edge.to) &&
+        (!edge.revealWith || edge.revealWith.every((field) => ids.has(field))),
+    ),
+  };
 }

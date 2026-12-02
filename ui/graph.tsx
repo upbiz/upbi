@@ -22,6 +22,8 @@ export type GraphEdge = {
   to: string;
   label?: string;
   relation?: string;
+  semantic?: boolean;
+  revealWith?: [string, string];
 };
 export function Graph({
   nodes,
@@ -41,6 +43,7 @@ export function Graph({
   label?: string;
 }) {
   const host = useRef<HTMLDivElement>(null),
+    tooltip = useRef<HTMLSpanElement>(null),
     graph = useRef<Core | null>(null),
     cb = useRef(onSelect),
     auto = useRef(true);
@@ -56,15 +59,14 @@ export function Graph({
       const anchor = cy.nodes(".focus").first();
       cy.center(anchor.length ? anchor : cy.nodes('[kind="company"]').first());
     }
-    cy.nodes().forEach((n) => {
-      const base = n.data("kind") === "company" ? 16 : 12;
-      if (narrow) n.style("font-size", Math.max(base, 9 / cy.zoom()));
-      else n.removeStyle("font-size");
-    });
     if (cy.zoom() > 1.22) {
       cy.zoom(1.22);
       cy.center();
     }
+    cy.nodes().forEach((n) => {
+      const base = n.data("kind") === "company" ? 16 : 12;
+      n.style("font-size", Math.max(base, 9 / cy.zoom()));
+    });
   }
   useEffect(() => {
     if (!host.current) return;
@@ -144,6 +146,17 @@ export function Graph({
           },
         },
         {
+          selector: "edge[semantic = 1]",
+          style: {
+            "line-style": "dashed",
+            "line-color": color("offer"),
+            opacity: 0.68,
+            "curve-style": "unbundled-bezier",
+            "control-point-distances": 18,
+            "control-point-weights": 0.5,
+          },
+        },
+        {
           selector: 'edge[label != ""]',
           style: {
             label: "data(label)",
@@ -165,31 +178,46 @@ export function Graph({
       if (auto.current) fit();
     });
     observer.observe(host.current);
+    const hideTooltip = () => {
+      if (tooltip.current) tooltip.current.hidden = true;
+    };
     cy.on("dragpan scrollzoom pinchzoom", () => {
       auto.current = false;
+      hideTooltip();
     });
     cy.on("tap", "node", (e) =>
       cb.current(e.target.data("parentNode") || e.target.id()),
     );
-    cy.on("mouseover", "node,edge", (e) => {
-      if (e.target.isNode()) e.target.connectedEdges().addClass("inspect");
-      else e.target.addClass("inspect");
+    cy.on("mouseover", "node", (e) => {
+      e.target.connectedEdges().addClass("inspect");
       if (host.current) {
         host.current.style.cursor = "pointer";
-        host.current.title =
-          e.target.data("tip") ||
-          e.target.data("relation") ||
-          e.target.data("label") ||
-          "";
+        const title = e.target.data("label") || e.target.data("tip");
+        const tip = tooltip.current;
+        if (title && tip) {
+          const { x, y } = e.target.renderedPosition();
+          tip.textContent = title;
+          tip.hidden = false;
+          tip.style.left =
+            Math.max(
+              4,
+              Math.min(x + 12, host.current.clientWidth - tip.offsetWidth - 4),
+            ) + "px";
+          tip.style.top =
+            (y > tip.offsetHeight + 10 ? y - tip.offsetHeight - 7 : y + 12) +
+            "px";
+        }
       }
     });
+    cy.on("mouseover", "edge", (e) => e.target.addClass("inspect"));
     cy.on("mouseout", "node,edge", () => {
       cy.edges().removeClass("inspect");
       if (host.current) {
         host.current.style.cursor = "grab";
-        host.current.title = "";
       }
+      hideTooltip();
     });
+    cy.on("tap", hideTooltip);
     return () => {
       observer.disconnect();
       cy.destroy();
@@ -199,6 +227,7 @@ export function Graph({
   useEffect(() => {
     const cy = graph.current;
     if (!cy || !host.current) return;
+    if (tooltip.current) tooltip.current.hidden = true;
     const css = getComputedStyle(host.current),
       all = new Set<string>(),
       fresh: cytoscape.NodeSingular[] = [];
@@ -250,6 +279,7 @@ export function Graph({
               target: e.to,
               label: e.label ?? "",
               relation: e.relation ?? e.label ?? "",
+              semantic: e.semantic ? 1 : 0,
             },
           });
       }
@@ -304,6 +334,12 @@ export function Graph({
   return (
     <div className="graph-area">
       <div ref={host} className="graph-canvas" role="img" aria-label={label} />
+      <span
+        ref={tooltip}
+        className="graph-node-tooltip"
+        role="tooltip"
+        hidden
+      />
       <div className="graph-tools">
         <button onClick={onFind} aria-label="Find record" title="Find record">
           <MagnifyingGlassIcon />

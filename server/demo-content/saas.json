@@ -449,6 +449,18 @@
     {"id":"fld_0400","value":"Customer success lead","source":11},
     {"id":"fld_0401","value":"Pilot launch report","source":11}
   ],
+  "relationships": [
+    {"from":"fld_0079","to":"fld_0041","label":"Matches the teams this offering serves"},
+    {"from":"fld_0055","to":"fld_0279","label":"Uses annual payment terms when contracted"},
+    {"from":"fld_0124","to":"fld_0079","label":"Uses the ideal customer profile"},
+    {"from":"fld_0170","to":"fld_0259","label":"Receives its CRM handoff"},
+    {"from":"fld_0179","to":"fld_0170","label":"Starts from approved service intake"},
+    {"from":"fld_0179","to":"fld_0197","label":"Escalates blocked launches"},
+    {"from":"fld_0184","to":"fld_0041","label":"Delivers the Relayboard Teams launch"},
+    {"from":"fld_0211","to":"fld_0184","label":"Reviews open rollout milestones"},
+    {"from":"fld_0274","to":"fld_0193","label":"Routes customer updates to support"},
+    {"from":"fld_0334","to":"fld_0259","label":"Tracks ownership drift in the CRM sync"}
+  ],
   "scenario": {
     "title": "Build a kickoff agent",
     "prompt": "Build an agent that turns a sales handoff into a customer kickoff checklist.",
