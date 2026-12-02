@@ -76,6 +76,12 @@ Enable the Gmail API for a Google OAuth web client, register `/api/source-connec
 
 Register a Microsoft Entra web application supporting the accounts that will connect. Register `/api/source-connections/outlook/callback`, use delegated Microsoft Graph `Mail.ReadBasic`, and set `OUTLOOK_CLIENT_ID` and `OUTLOOK_CLIENT_SECRET`. UPBI requests offline access to refresh consented access for schedules. **Outlook folder** reads subject and received date from up to ten messages in a selected top-level folder and creates private findings. [Graph mailbox access](https://learn.microsoft.com/en-us/graph/permissions-reference) · [Folder messages](https://learn.microsoft.com/en-us/graph/api/mailfolder-list-messages?view=graph-rest-1.0)
 
+### Microsoft Teams
+
+Register a separate Microsoft Entra web application for organizational accounts with `/api/source-connections/teams/callback`. Add delegated Microsoft Graph `Team.ReadBasic.All`, `Channel.ReadBasic.All`, and `ChannelMessage.Read.All`, then set `TEAMS_SOURCE_CLIENT_ID` and `TEAMS_SOURCE_CLIENT_SECRET`. A tenant administrator must consent to the message scope. UPBI requests offline access for scheduled imports.
+
+**Teams channel** lists standard channels from joined teams. Search by team name to prioritize that team's channels in a large directory. Choose a channel to capture up to fifteen recent top-level posts as private owner-review findings with source links. Import skips deleted posts, system events, and application-authored posts. [Joined teams](https://learn.microsoft.com/en-us/graph/api/user-list-joinedteams?view=graph-rest-1.0) · [Channel messages](https://learn.microsoft.com/en-us/graph/api/channel-list-messages?view=graph-rest-1.0)
+
 ### Salesforce
 
 Register an external client app with the OAuth web server flow, PKCE, `api` and `refresh_token`. Register `/api/source-connections/salesforce/callback` and set `SALESFORCE_CLIENT_ID` and `SALESFORCE_CLIENT_SECRET`. Set `SALESFORCE_ENVIRONMENT=sandbox` for a Salesforce sandbox. **Opportunity outcomes** queries up to twenty recently closed opportunities and proposes private findings with the outcome, stage, close date, and CRM link. [Salesforce REST OAuth](https://developer.salesforce.com/docs/platform/api-rest/guide/quickstart-oauth.html)

@@ -7,7 +7,11 @@ import {
 } from "../server/connections/oauth";
 import { importSource } from "../server/connections/import";
 import { sourceResources } from "../server/connections/workspace-providers";
-import { gmailScope, outlookScope } from "../server/connections/providers";
+import {
+  gmailScope,
+  outlookScope,
+  teamsScopes,
+} from "../server/connections/providers";
 import { snapshot, startCompany } from "../server/website/store";
 import {
   listImportSchedules,
@@ -38,6 +42,19 @@ const channel = {
   is_private: false,
   is_archived: false,
 };
+const teamId = "d0924a1b-d904-47a3-aac0-ecd1557f4873";
+const teamsChannel = {
+  id: "19:connector_test@thread.tacv2",
+  displayName: "Support operations",
+  membershipType: "standard",
+};
+const privateTeamsChannel = {
+  ...teamsChannel,
+  id: "19:private_test@thread.tacv2",
+  membershipType: "private",
+};
+const teamsSelection = (channelId: string) =>
+  teamId + "/" + Buffer.from(channelId).toString("base64url");
 const tokenFor = (provider: string) => provider + "-access-fixture";
 const access = (provider: string) => ({
   access_token: tokenFor(provider),
@@ -48,6 +65,7 @@ const json = Response.json;
 const savedFetch = globalThis.fetch;
 const calls: URL[] = [];
 let unsafeSalesforce = false;
+let denyTeamsMessageScope = false;
 
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input));
@@ -67,6 +85,20 @@ globalThis.fetch = async (input, init) => {
   }
   if (url.host === "oauth2.googleapis.com")
     return json({ ...access("gmail"), scope: gmailScope });
+  if (
+    url.host === "login.microsoftonline.com" &&
+    pathname.startsWith("/organizations/")
+  ) {
+    const body = new URLSearchParams(String(init?.body));
+    assert.match(body.get("code_verifier")!, /^[\w-]{43}$/);
+    return json({
+      ...access("teams"),
+      scope: (denyTeamsMessageScope
+        ? teamsScopes.slice(0, 2)
+        : teamsScopes
+      ).join(" "),
+    });
+  }
   if (url.host === "login.microsoftonline.com")
     return json({ ...access("outlook"), scope: "Mail.ReadBasic" });
   if (url.host === "test.salesforce.com")
@@ -129,6 +161,52 @@ globalThis.fetch = async (input, init) => {
           headers: [{ name: "Subject", value: "Recurring setup question" }],
           body: "NEVER_STORE_MAIL_BODY",
         },
+      });
+    }
+  }
+  if (
+    url.host === "graph.microsoft.com" &&
+    (pathname.endsWith("/joinedTeams") || pathname.startsWith("/v1.0/teams/"))
+  ) {
+    authenticate("teams");
+    const path = decodeURIComponent(pathname);
+    const channels = `/v1.0/teams/${teamId}/channels`;
+    if (path.endsWith("/joinedTeams"))
+      return json({ value: [{ id: teamId, displayName: "Operations" }] });
+    if (path === channels)
+      return json({ value: [teamsChannel, privateTeamsChannel] });
+    if (path === `${channels}/${privateTeamsChannel.id}`)
+      return json(privateTeamsChannel);
+    if (path === `${channels}/${teamsChannel.id}`) return json(teamsChannel);
+    if (path === `${channels}/${teamsChannel.id}/messages`) {
+      assert.equal(url.searchParams.get("$top"), "15");
+      const message = {
+        id: "1796035500000",
+        messageType: "message",
+        createdDateTime: "2026-11-30T12:15:00Z",
+        from: { user: { id: "user-fixture" } },
+        body: {
+          contentType: "html",
+          content:
+            "<p>Use the shipping checklist &amp; confirm pickup.</p><script>NEVER_STORE_SCRIPT</script>",
+        },
+        webUrl: "https://teams.microsoft.com/l/message/test/1796035500000",
+      };
+      return json({
+        value: [
+          message,
+          {
+            ...message,
+            id: "1796035500001",
+            from: null,
+            body: { contentType: "text", content: "NEVER_STORE_BOT" },
+          },
+          {
+            ...message,
+            id: "1796035500002",
+            deletedDateTime: "2026-11-30T12:16:00Z",
+          },
+        ],
       });
     }
   }
@@ -232,6 +310,7 @@ async function run() {
     "NOTION",
     "GMAIL",
     "OUTLOOK",
+    "TEAMS_SOURCE",
     "SLACK_SOURCE",
     "SALESFORCE",
   ]) {
@@ -249,7 +328,7 @@ async function run() {
       auth.searchParams.get("redirect_uri"),
       `${origin}/api/source-connections/${provider}/callback`,
     );
-    if (["gmail", "outlook", "salesforce"].includes(provider))
+    if (["gmail", "outlook", "salesforce", "teams"].includes(provider))
       assert.equal(auth.searchParams.get("code_challenge_method"), "S256");
     if (provider === "notion")
       assert.equal(auth.searchParams.get("owner"), "user");
@@ -258,6 +337,13 @@ async function run() {
         auth.searchParams.get("scope"),
         `${outlookScope} offline_access`,
       );
+    if (provider === "teams") {
+      assert.equal(auth.pathname, "/organizations/oauth2/v2.0/authorize");
+      assert.deepEqual(auth.searchParams.get("scope")?.split(" "), [
+        ...teamsScopes.map((scope) => `https://graph.microsoft.com/${scope}`),
+        "offline_access",
+      ]);
+    }
     return finishConnection(
       provider,
       actor,
@@ -268,6 +354,10 @@ async function run() {
   for (const provider of ["notion", "gmail", "outlook", "slack"] as const) {
     assert.equal((await connect(provider)).connected, true);
   }
+  denyTeamsMessageScope = true;
+  assert.equal((await connect("teams")).connected, false);
+  denyTeamsMessageScope = false;
+  assert.equal((await connect("teams")).connected, true);
   unsafeSalesforce = true;
   assert.equal((await connect("salesforce")).connected, false);
   unsafeSalesforce = false;
@@ -296,6 +386,12 @@ async function run() {
       kind: "slack-channel",
       resource: "C100",
       text: "Route refund requests to support",
+    },
+    {
+      provider: "teams",
+      kind: "teams-channel",
+      resource: teamsSelection(teamsChannel.id),
+      text: "Use the shipping checklist & confirm pickup.",
     },
   ] as const satisfies {
     provider: ResourceProvider;
@@ -344,6 +440,19 @@ async function run() {
     }),
     { status: 422 },
   );
+  const beforePrivateTeams = calls.length;
+  await assert.rejects(
+    importSource(brain, actor, "teams", [], undefined, {
+      kind: "teams-channel",
+      resourceId: teamsSelection(privateTeamsChannel.id),
+    }),
+    { status: 422 },
+  );
+  assert.ok(
+    calls
+      .slice(beforePrivateTeams)
+      .every((url) => !url.pathname.endsWith("/messages")),
+  );
   await assert.rejects(
     importSource(brain, actor, "drive", [], undefined, {
       kind: "slack-channel",
@@ -384,19 +493,32 @@ async function run() {
       "daily",
     ),
   );
+  await transaction((db) =>
+    saveImportSchedule(
+      db,
+      brain,
+      actor,
+      "teams",
+      { kind: "teams-channel", resourceId: teamsSelection(teamsChannel.id) },
+      "weekly",
+    ),
+  );
   await pool().query(
     "UPDATE source_import_schedules SET next_run_at=now()-interval '1 minute' WHERE brain=$1",
     [brain],
   );
-  assert.deepEqual(await runScheduledImports(), { completed: 1, failed: 0 });
-  const [schedule] = await transaction(
+  assert.deepEqual(await runScheduledImports(), { completed: 2, failed: 0 });
+  const schedules = await transaction(
     (db) => listImportSchedules(db, brain, actor),
     true,
   );
-  assert.equal(schedule.pending, 0);
+  assert.deepEqual(
+    schedules.map((schedule) => schedule.pending),
+    [0, 0],
+  );
   assert.ok(calls.every((url) => !url.hostname.endsWith("example.invalid")));
   console.log(
-    "PASS Notion, Gmail, Outlook, Salesforce and Slack OAuth fixtures, selected resources, private review, replay and scheduled imports.",
+    "PASS Notion, Gmail, Outlook, Salesforce, Slack and Teams OAuth fixtures, selected resources, private review, replay and scheduled imports.",
   );
 }
 

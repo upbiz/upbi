@@ -91,6 +91,7 @@ const input = z.discriminatedUnion("action", [
       "gmail-label",
       "outlook-folder",
       "slack-channel",
+      "teams-channel",
     ]),
     resourceId,
   }),

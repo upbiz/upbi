@@ -122,7 +122,7 @@ export async function prepareSourceImport(
                       ? await hubspotItems(tokens)
                       : [];
   const key = (external: string) =>
-    provider === "drive" || provider === "outlook"
+    provider === "drive" || provider === "outlook" || provider === "teams"
       ? external
       : `${tokens.account ?? generation}:${external}`;
   return async (db: Db) => {

@@ -1,3 +1,4 @@
+import { load } from "cheerio";
 import { z } from "zod";
 import { bad, hash, HttpError } from "../common";
 import type { ResourceChoice, ResourceProvider } from "./catalog";
@@ -18,7 +19,8 @@ const clean = (value: string, limit = 525) =>
     .trim()
     .slice(0, limit);
 const google = "https://gmail.googleapis.com/gmail/v1/users/me";
-const graph = "https://graph.microsoft.com/v1.0/me";
+const graphApi = "https://graph.microsoft.com/v1.0";
+const graph = graphApi + "/me";
 const notion = "https://api.notion.com/v1";
 const slack = "https://slack.com/api";
 const iso = z.iso.datetime({ offset: true });
@@ -54,6 +56,30 @@ const publicSlack = (channel: z.infer<typeof slackChannel>) =>
   channel.id.startsWith("C") &&
   channel.is_private === false &&
   !channel.is_archived;
+const teamsId = z.uuid();
+const teamsChannelId = z
+  .string()
+  .regex(/^19:[A-Za-z0-9_-]{1,140}@thread\.tacv2$/);
+const teamsChannel = z.object({
+  id: z.string().max(220),
+  displayName: z.string(),
+  membershipType: z.string(),
+  isArchived: z.boolean().nullish(),
+});
+const standardTeamsChannel = (channel: z.infer<typeof teamsChannel>) =>
+  channel.membershipType === "standard" &&
+  !channel.isArchived &&
+  teamsChannelId.safeParse(channel.id).success;
+const graphPage = <T extends z.ZodType>(item: T) =>
+  z.object({ value: z.array(item), "@odata.nextLink": z.string().optional() });
+const joinedTeams = async (access: string) =>
+  parsed(
+    graphPage(z.object({ id: teamsId, displayName: z.string() })),
+    await sourceJson(graph + "/joinedTeams", bearer(access)),
+  );
+const teamChannels = (teamId: string) => `${graphApi}/teams/${teamId}/channels`;
+const teamsResourceId = (teamId: string, channelId: string) =>
+  teamId + "/" + Buffer.from(channelId).toString("base64url");
 const gmailLabelsSchema = z.object({
   labels: z.array(
     z.object({ id: resourceId, name: z.string(), type: z.string() }),
@@ -143,6 +169,46 @@ export async function sourceResources(
         .filter((folder) => matches(folder.displayName))
         .map(({ id, displayName }) => ({ id, name: clean(displayName, 120) })),
       more: Boolean(data["@odata.nextLink"]),
+    };
+  }
+  if (provider === "teams") {
+    const teams = await joinedTeams(access);
+    const ranked = teams.value.toSorted(
+      (left, right) =>
+        Number(matches(right.displayName)) - Number(matches(left.displayName)),
+    );
+    const results = await Promise.all(
+      ranked.slice(0, 8).map(async (team) => {
+        const channels = parsed(
+          graphPage(teamsChannel),
+          await sourceJson(
+            teamChannels(team.id) +
+              "?$select=id,displayName,membershipType,isArchived",
+            bearer(access),
+          ),
+        );
+        return {
+          more: Boolean(channels["@odata.nextLink"]),
+          resources: channels.value
+            .filter(standardTeamsChannel)
+            .filter((channel) =>
+              matches(`${team.displayName} ${channel.displayName}`),
+            )
+            .map((channel) => ({
+              id: teamsResourceId(team.id, channel.id),
+              name: clean(`${team.displayName} / ${channel.displayName}`, 120),
+            })),
+        };
+      }),
+    );
+    const resources = results.flatMap((result) => result.resources);
+    return {
+      resources: resources.slice(0, 100),
+      more:
+        resources.length > 100 ||
+        ranked.length > 8 ||
+        Boolean(teams["@odata.nextLink"]) ||
+        results.some((result) => result.more),
     };
   }
   const resources: ResourceChoice[] = [];
@@ -349,6 +415,70 @@ export async function importSelectedResource(
         httpsLink(message.webLink, "outlook.com") ??
           httpsLink(message.webLink, "office.com"),
       );
+    });
+  }
+  if (provider === "teams") {
+    const [teamId, encoded] = id.split("/");
+    if (!teamsId.safeParse(teamId).success || !encoded) throw bad();
+    const channelId = Buffer.from(encoded, "base64url").toString("utf8");
+    if (
+      !teamsChannelId.safeParse(channelId).success ||
+      teamsResourceId(teamId, channelId) !== id
+    )
+      throw bad();
+
+    const teams = await joinedTeams(access);
+    if (!teams.value.some((team) => team.id === teamId))
+      throw unavailableResource();
+    const base = `${teamChannels(teamId)}/${encodeURIComponent(channelId)}`;
+    const auth = bearer(access);
+    const channel = parsed(teamsChannel, await sourceJson(base, auth));
+    if (channel.id !== channelId || !standardTeamsChannel(channel))
+      throw unavailableResource();
+    const messages = parsed(
+      graphPage(
+        z.object({
+          id: z.string().regex(/^\d{1,25}$/),
+          createdDateTime: iso,
+          messageType: z.string(),
+          deletedDateTime: iso.nullish(),
+          from: z
+            .object({ user: z.object({ id: z.string() }).nullish() })
+            .nullish(),
+          body: z.object({
+            contentType: z.enum(["text", "html"]),
+            content: z.string(),
+          }),
+          webUrl: z.string().nullish(),
+        }),
+      ),
+      await sourceJson(base + "/messages?$top=15", auth),
+    );
+    return messages.value.slice(0, 15).flatMap((message) => {
+      if (
+        message.messageType !== "message" ||
+        message.deletedDateTime ||
+        !message.from?.user
+      )
+        return [];
+      let content = message.body.content;
+      if (message.body.contentType === "html") {
+        const html = load(content);
+        html("script, style, attachment").remove();
+        content = html.root().text();
+      }
+      const excerpt = clean(content, 2300);
+      return excerpt
+        ? [
+            submitted(
+              `channel:${id}:${message.id}`,
+              `${channel.displayName} · ${message.createdDateTime.slice(0, 10)}`,
+              excerpt,
+              excerpt,
+              httpsLink(message.webUrl ?? undefined, "teams.microsoft.com"),
+            ),
+          ]
+        : [];
     });
   }
   if (!/^C[A-Z0-9]+$/.test(id)) throw bad();

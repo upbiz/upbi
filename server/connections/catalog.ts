@@ -44,12 +44,18 @@ export const connectorCatalog = {
     description: "Messages from a selected public channel joined by the app",
     category: "Messaging",
   },
+  teams: {
+    name: "Microsoft Teams",
+    description: "Recent posts from a selected standard channel",
+    category: "Messaging",
+  },
 } as const;
 export const resourceProviders = [
   "notion",
   "gmail",
   "outlook",
   "slack",
+  "teams",
 ] as const;
 export type ResourceProvider = (typeof resourceProviders)[number];
 export type ResourceChoice = { id: string; name: string };
@@ -73,6 +79,11 @@ export const resourceImports = {
     provider: "slack",
     label: "Slack channel",
     selection: "Public channel",
+  },
+  "teams-channel": {
+    provider: "teams",
+    label: "Teams channel",
+    selection: "Standard channel",
   },
 } as const;
 export type ResourceImport = keyof typeof resourceImports;

@@ -18,6 +18,11 @@ const hubScopes = [
 export const hubspotSegmentScope = "crm.lists.read";
 export const gmailScope = "https://www.googleapis.com/auth/gmail.metadata";
 export const outlookScope = "https://graph.microsoft.com/Mail.ReadBasic";
+export const teamsScopes = [
+  "Team.ReadBasic.All",
+  "Channel.ReadBasic.All",
+  "ChannelMessage.Read.All",
+];
 export const slackSourceScopes = ["channels:read", "channels:history"];
 export function connectorConfig(provider: Provider) {
   if (provider === "stripe") return;
@@ -75,6 +80,15 @@ export function connectorConfig(provider: Provider) {
       "https://slack.com/oauth/v2/authorize",
       "https://slack.com/api/oauth.v2.access",
       slackSourceScopes.join(","),
+    ],
+    teams: [
+      "TEAMS_SOURCE",
+      "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize",
+      "https://login.microsoftonline.com/organizations/oauth2/v2.0/token",
+      [
+        ...teamsScopes.map((scope) => `https://graph.microsoft.com/${scope}`),
+        "offline_access",
+      ].join(" "),
     ],
   } as const;
   const [prefix, authority, token, scope] = auth[provider];
@@ -267,6 +281,16 @@ export async function exchange(
       .some((scope) => scope === outlookScope || scope === "Mail.ReadBasic")
   )
     throw upstream(403);
+  if (provider === "teams") {
+    const granted = new Set(
+      token.scope
+        ?.split(/\s+/)
+        .map((scope) =>
+          scope.replace(/^https:\/\/graph\.microsoft\.com\//, ""),
+        ),
+    );
+    if (teamsScopes.some((scope) => !granted.has(scope))) throw upstream(403);
+  }
   const refresh = token.refresh_token ?? prior?.refresh ?? "";
   const persistent = (notion || provider === "slack") && !token.expires_in;
   if (!refresh && !persistent)

@@ -31,6 +31,7 @@ export const scheduleSelection = z.discriminatedUnion("kind", [
       "gmail-label",
       "outlook-folder",
       "slack-channel",
+      "teams-channel",
     ] satisfies ResourceImport[]),
     resourceId,
     label: z.string().trim().max(120).optional(),
@@ -61,5 +62,6 @@ export const scheduleLabels: Record<ScheduleSelection["kind"], string> = {
   "gmail-label": "Gmail label",
   "outlook-folder": "Outlook folder",
   "slack-channel": "Slack channel",
+  "teams-channel": "Teams channel",
   "salesforce-outcomes": "Opportunity outcomes",
 };

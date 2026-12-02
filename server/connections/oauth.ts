@@ -120,7 +120,10 @@ export async function beginConnection(
   const google = provider === "drive" || provider === "gmail";
   const state = secret(),
     verifier =
-      google || provider === "outlook" || provider === "salesforce"
+      google ||
+      provider === "outlook" ||
+      provider === "salesforce" ||
+      provider === "teams"
         ? secret()
         : "";
   await db.query(

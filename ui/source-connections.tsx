@@ -135,6 +135,7 @@ const definitions = {
   outlook: ["outlook-folder"],
   salesforce: ["salesforce-outcomes"],
   slack: ["slack-channel"],
+  teams: ["teams-channel"],
 } as const satisfies Record<Provider, readonly ScheduleSelection["kind"][]>;
 
 type ImportKind = ScheduleSelection["kind"];
@@ -161,6 +162,7 @@ const actionByImport = {
   "gmail-label": "import-resource",
   "outlook-folder": "import-resource",
   "slack-channel": "import-resource",
+  "teams-channel": "import-resource",
   "salesforce-outcomes": "import-opportunity-outcomes",
 } as const satisfies Record<ImportKind, string>;
 
@@ -767,6 +769,7 @@ function ImportDetails({
       case "gmail-label":
       case "outlook-folder":
       case "slack-channel":
+      case "teams-channel":
         return { kind, resourceId: selected!.id, label: selected!.name };
       default:
         return { kind };
@@ -814,6 +817,7 @@ function ImportDetails({
           case "gmail-label":
           case "outlook-folder":
           case "slack-channel":
+          case "teams-channel":
             values = {
               kind: importSelection.kind,
               resourceId: importSelection.resourceId,
