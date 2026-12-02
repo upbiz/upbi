@@ -15,8 +15,16 @@ import { activeGrants } from "../permissions";
 import { siteKey, compact, type Candidate, type WebsitePage } from "./extract";
 import { webUrl, readWebsitePage } from "./fetch";
 import { addModelObservations } from "./model";
+import {
+  adoptExistingScan,
+  authorizeScan,
+  cloudBilling,
+  finishExtraction,
+} from "../billing/credits";
+import type { ExtractionResult } from "../model-providers";
 import { queueLinks } from "../scan-plan";
 import type { WebsiteBrain, WebRecord, WebPage, Finding } from "./types";
+import { canRunWebsiteScan } from "./types";
 
 export async function membership(db: Db, brain: string, actor: string) {
   const r = (
@@ -87,6 +95,13 @@ export async function queuePage(
   parent: string | null,
   kind: "page" | "sitemap" = "page",
 ) {
+  if (cloudBilling()) {
+    const full = await db.query(
+      "SELECT 1 FROM cloud_scan_runs r WHERE r.brain=$1 AND r.run_id=$2 AND r.page_limit IS NOT NULL AND (SELECT count(*) FROM website_pages p WHERE p.brain=$1 AND p.run_id=$2)>=r.page_limit",
+      [brain, run],
+    );
+    if (full.rowCount) return;
+  }
   await db.query(
     `INSERT INTO website_pages(brain,id,run_id,url,title,position,parent_id,status,document_kind) VALUES($1,$2,$3,$4,$5,$6,$7,'queued',$8)
     ON CONFLICT(brain,url) DO UPDATE SET run_id=EXCLUDED.run_id,position=EXCLUDED.position,parent_id=EXCLUDED.parent_id,status='queued',lease=NULL,lease_until=NULL,error=NULL WHERE website_pages.run_id<>EXCLUDED.run_id`,
@@ -148,7 +163,15 @@ export async function startCompany(
       "",
       src,
     );
-    if (url) await queuePage(db, brain, run, url.href, url.hostname, 0, null);
+    if (cloudBilling())
+      await db.query(
+        "UPDATE website_brains SET scan_mode='upbi' WHERE brain=$1",
+        [brain],
+      );
+    if (url) {
+      await authorizeScan(db, brain, run, actor, false);
+      await queuePage(db, brain, run, url.href, url.hostname, 0, null);
+    }
   }
   await db.query(
     "INSERT INTO website_members(brain,actor,role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
@@ -182,38 +205,54 @@ export async function snapshot(
   ).rows;
   const rows = (
     await db.query(
-      `SELECT w.*,k.data,k.approved,k.revision FROM website_records w JOIN knowledge k ON k.brain=w.brain AND k.id=w.id WHERE w.brain=$1 ORDER BY w.position`,
+      `SELECT w.*,k.data,k.approved,k.revision,k.visibility,s.active AS source_active
+       FROM website_records w JOIN knowledge k ON k.brain=w.brain AND k.id=w.id
+       JOIN sources s ON s.brain=k.brain AND s.id=k.source_id WHERE w.brain=$1 ORDER BY w.position`,
       [brain],
     )
   ).rows;
+  const teamMember = m.role === "viewer" || m.role === "editor";
   const records: WebRecord[] = rows.flatMap((r) => {
-    const visible = finds.filter((f) => f.record_id === r.id);
+    if (
+      teamMember &&
+      (r.visibility === "private" ||
+        !r.source_active ||
+        (m.role === "viewer" && !r.approved))
+    )
+      return [];
+    const approvedRead = r.approved && (owner || teamMember);
+    const visible = finds.filter(
+      (f) =>
+        f.record_id === r.id &&
+        (m.role !== "viewer" ||
+          (f.author === "Website" && f.status === "accepted")),
+    );
     if (
       !owner &&
+      !approvedRead &&
       !["company", "contact"].includes(r.natural_key) &&
       !visible.length
     )
       return [];
-    // Only the verified reviewer sees privately approved values. Contributors see their own and website evidence.
-    const value =
-      owner && r.approved
-        ? (r.data.name ?? r.data.body)
-        : (visible.find((f) => f.status !== "dismissed")?.value ??
-          (r.natural_key === "company" ? (m.site_key ?? m.name) : ""));
+    // Team members can read the released value without inheriting a contributor's private evidence.
+    const value = approvedRead
+      ? (r.data.name ?? r.data.body)
+      : (visible.find((f) => f.status !== "dismissed")?.value ??
+        (r.natural_key === "company" ? (m.site_key ?? m.name) : ""));
     return [
       {
         id: r.id,
         kind: r.kind,
         label: r.label,
         value,
-        approved: owner ? r.approved : false,
-        revision: owner ? r.revision : 0,
+        approved: approvedRead,
+        revision: owner || approvedRead ? r.revision : 0,
         findings: visible.map(
           (f) =>
             ({
               id: f.id,
               value: f.value,
-              status: owner ? f.status : "pending",
+              status: owner || teamMember ? f.status : "pending",
               source: f.source,
               excerpt: f.excerpt,
               url: f.url,
@@ -226,7 +265,7 @@ export async function snapshot(
   });
   const companies = (
     await db.query(
-      `SELECT b.id,CASE WHEN m.role='owner' THEN b.name ELSE coalesce(w.site_key,b.name) END AS name
+      `SELECT b.id,CASE WHEN m.role<>'contributor' THEN b.name ELSE coalesce(w.site_key,b.name) END AS name
     FROM website_members m JOIN brains b ON b.id=m.brain JOIN website_brains w ON w.brain=b.id WHERE m.actor=$1 AND b.issuer=$2 ORDER BY m.joined_at DESC LIMIT 40`,
       [actor, m.issuer],
     )
@@ -246,6 +285,7 @@ export async function snapshot(
         [brain],
       )
     ).rowCount === 1;
+  const contact = rows.find((r) => r.natural_key === "contact")?.id;
   return {
     id: brain,
     name: records.find((r) => r.id === brain)?.value || m.name,
@@ -258,7 +298,7 @@ export async function snapshot(
     deferred: owner && m.gap_deferred,
     pages,
     records,
-    questionId: rows.find((r) => r.natural_key === "contact").id,
+    questionId: records.some((r) => r.id === contact) ? contact : "",
     companies,
     grants,
   };
@@ -271,6 +311,7 @@ export async function rescan(
 ) {
   await lockBrain(db, brain);
   const m = await membership(db, brain, actor);
+  if (!canRunWebsiteScan(m.role)) throw forbidden();
   let url = m.start_url ? webUrl(m.start_url) : null;
   if (input) {
     const next = webUrl(input);
@@ -289,13 +330,25 @@ export async function rescan(
     [brain, m.run_id],
   );
   if (busy.rowCount) return;
+  const run = id();
+  await adoptExistingScan(db, brain, m.run_id);
+  if (cloudBilling()) {
+    const retry = await db.query(
+      `UPDATE website_pages p SET status='queued',lease=NULL,lease_until=NULL,error=NULL
+       WHERE p.brain=$1 AND p.run_id=$2 AND p.url=$3 AND p.status='failed'
+       AND EXISTS(SELECT 1 FROM cloud_scan_runs r WHERE r.brain=p.brain AND r.run_id=p.run_id AND (r.free OR $4))
+       AND NOT EXISTS(SELECT 1 FROM website_pages ok WHERE ok.brain=p.brain AND ok.run_id=p.run_id AND ok.status='read')`,
+      [brain, m.run_id, url.href, m.role === "owner"],
+    );
+    if (retry.rowCount) return;
+  }
   if (
     m.role !== "owner" &&
     Date.now() - new Date(m.started_at).valueOf() < 20000 &&
     m.start_url
   )
     throw new HttpError(429, "try_later", "Try another scan in a moment.");
-  const run = id();
+  await authorizeScan(db, brain, run, actor, m.role === "owner");
   await db.query(
     "UPDATE website_brains SET run_id=$2,model_calls=0,started_at=now(),start_url=coalesce(start_url,$3) WHERE brain=$1",
     [brain, run, url.href],
@@ -348,6 +401,7 @@ export async function scanNext(
   const lease = await transaction(async (db) => {
     await lockBrain(db, brain);
     const m = await membership(db, brain, actor);
+    if (!canRunWebsiteScan(m.role)) throw forbidden();
     if (m.scan_mode === "assistant") return null;
     const row = (
       await db.query(
@@ -384,12 +438,21 @@ export async function scanNext(
     };
   });
   if (!lease) return;
+  let modelResult: ExtractionResult | undefined;
   let page: WebsitePage | undefined,
     reason = "";
   try {
     page = lease.saved ?? (await read(lease.url, lease.home, lease.kind));
-    if (lease.mode === "upbi" && lease.kind === "page")
-      page = await addModelObservations(brain, lease.run, page);
+    if (lease.mode === "upbi" && lease.kind === "page") {
+      const extracted = await addModelObservations(
+        brain,
+        lease.run,
+        page,
+        lease.page,
+      );
+      page = extracted.page;
+      modelResult = extracted.modelResult;
+    }
   } catch (e) {
     reason = e instanceof HttpError ? e.message : "Could not read this page.";
   }
@@ -399,6 +462,17 @@ export async function scanNext(
       "SELECT 1 FROM website_pages WHERE brain=$1 AND id=$2 AND run_id=$3 AND lease=$4 AND EXISTS (SELECT 1 FROM website_brains w WHERE w.brain=$1 AND w.scan_mode=$5) AND NOT EXISTS (SELECT 1 FROM site_workspace_status st WHERE st.brain=$1 AND st.suspended)",
       [brain, lease.page, lease.run, lease.key, lease.mode],
     );
+    if (modelResult) {
+      await finishExtraction(
+        db,
+        brain,
+        lease.run,
+        lease.page,
+        active.rowCount
+          ? modelResult
+          : { ...modelResult, ok: false, reason: "superseded" },
+      );
+    }
     if (!active.rowCount) return;
     if (!page) {
       await db.query(

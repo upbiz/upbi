@@ -15,6 +15,7 @@ import {
   ReloadIcon,
 } from "@radix-ui/react-icons";
 import type { WebsiteBrain, WebRecord, WebPage } from "@/server/website/types";
+import { canRunWebsiteScan, websiteRoleLabel } from "@/server/website/types";
 import { recordTitle } from "./site-model";
 import type { Panel } from "./studio";
 export type Action = (
@@ -109,33 +110,35 @@ export function RecordReview({
             ))}
         </fieldset>
       )}
-      <div className="sheet-actions">
-        <button
-          className="studio-primary"
-          onClick={() => setEditing(!editing)}
-          disabled={busy}
-        >
-          {editing
-            ? "Close editor"
-            : owner
-              ? approved
-                ? "Correct fact"
-                : question
-                  ? "Clarify answer"
-                  : "Enter a correction"
-              : "Suggest a value"}
-        </button>
-        {question && owner && !approved && !b.deferred && (
+      {b.role !== "viewer" && (
+        <div className="sheet-actions">
           <button
-            className="outline-button"
+            className="studio-primary"
+            onClick={() => setEditing(!editing)}
             disabled={busy}
-            onClick={() => void decide("defer")}
           >
-            Leave open
+            {editing
+              ? "Close editor"
+              : owner
+                ? approved
+                  ? "Correct fact"
+                  : question
+                    ? "Clarify answer"
+                    : "Enter a correction"
+                : "Suggest a value"}
           </button>
-        )}
-      </div>
-      {editing && (
+          {question && owner && !approved && !b.deferred && (
+            <button
+              className="outline-button"
+              disabled={busy}
+              onClick={() => void decide("defer")}
+            >
+              Leave open
+            </button>
+          )}
+        </div>
+      )}
+      {editing && b.role !== "viewer" && (
         <form
           className="studio-form inset-form"
           onSubmit={async (e) => {
@@ -292,16 +295,26 @@ export function Contributors({
               ? b.site
                 ? "Verified owner"
                 : "Workspace owner"
-              : "Contributor"}
+              : websiteRoleLabel[b.role]}
           </b>
           <p>
             {owner
               ? "Confirm facts, review suggestions, and give apps access."
-              : "Suggest facts and add evidence for the owner."}
+              : b.role === "viewer"
+                ? "Read approved company knowledge."
+                : "Suggest facts and add evidence for the owner."}
           </p>
         </div>
       </div>
-      {!owner && (
+      {owner && (
+        <a
+          className="outline-button"
+          href={"/workspace/" + encodeURIComponent(b.id) + "/team"}
+        >
+          <PersonIcon /> Manage team
+        </a>
+      )}
+      {b.role === "contributor" && (
         <section className="sheet-section">
           <h3>{b.claimed ? "Claimed company" : "Unclaimed company"}</h3>
           {!b.claimed && (
@@ -349,9 +362,11 @@ export function Contributors({
         ))}
         {!pending.length && <p className="muted">No pending suggestions.</p>}
       </section>
-      <button className="outline-button" onClick={() => select(b.questionId)}>
-        <PlusIcon /> Add a suggestion
-      </button>
+      {b.role !== "viewer" && b.questionId && (
+        <button className="outline-button" onClick={() => select(b.questionId)}>
+          <PlusIcon /> Add a suggestion
+        </button>
+      )}
     </>
   );
 }
@@ -410,33 +425,35 @@ export function SourcePanel({
           </section>
         </>
       )}
-      <form
-        className="studio-form sheet-section"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          await act("rescan", { website: url });
-        }}
-      >
-        <label>
-          {page ? "Scan a page" : "Website or page URL"}
-          <input
-            required
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="company.com/contact"
-          />
-        </label>
-        <button
-          className="outline-button"
-          disabled={
-            busy ||
-            b.pages.some((p) => ["queued", "reading"].includes(p.status))
-          }
+      {canRunWebsiteScan(b.role) && (
+        <form
+          className="studio-form sheet-section"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await act("rescan", { website: url });
+          }}
         >
-          <GlobeIcon />
-          {page ? "Scan again" : "Connect website"}
-        </button>
-      </form>
+          <label>
+            {page ? "Scan a page" : "Website or page URL"}
+            <input
+              required
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="company.com/contact"
+            />
+          </label>
+          <button
+            className="outline-button"
+            disabled={
+              busy ||
+              b.pages.some((p) => ["queued", "reading"].includes(p.status))
+            }
+          >
+            <GlobeIcon />
+            {page ? "Scan again" : "Connect website"}
+          </button>
+        </form>
+      )}
     </>
   );
 }
@@ -538,9 +555,11 @@ export function AppPanel({
         )}
       </section>
       <div className="sheet-actions">
-        <button className="outline-button" onClick={() => onPanel("source")}>
-          <Link2Icon /> Connect a source
-        </button>
+        {canRunWebsiteScan(b.role) && (
+          <button className="outline-button" onClick={() => onPanel("source")}>
+            <Link2Icon /> Connect a source
+          </button>
+        )}
         {owner && (
           <button
             className="studio-primary"

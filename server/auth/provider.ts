@@ -24,6 +24,7 @@ function createIdentity() {
   return betterAuth({
     appName: "UPBI",
     baseURL: origin,
+    onAPIError: { errorURL: origin + "/sign-in" },
     secret: env.BETTER_AUTH_SECRET!,
     database: pool(),
     trustedOrigins: [origin],
@@ -46,6 +47,9 @@ function createIdentity() {
           clientId: env.MICROSOFT_CLIENT_ID!,
           clientSecret: env.MICROSOFT_CLIENT_SECRET!,
           tenantId: env.MICROSOFT_TENANT_ID || "common",
+          disableDefaultScope: true,
+          scope: ["openid", "profile", "email"],
+          disableProfilePhoto: true,
         },
       }),
       ...(configured.slack && {

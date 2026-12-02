@@ -22,11 +22,16 @@
     "worker": "tsx --env-file-if-exists=.env.local scripts/worker.ts",
     "test:catalog": "tsx --test tests/catalog.test.ts",
     "test:identity": "tsx --env-file-if-exists=.env.local tests/identity.ts",
+    "test:teams": "tsx --env-file-if-exists=.env.local tests/workspace-teams.ts",
     "test:assistant": "tsx --env-file-if-exists=.env.local tests/assistant-workspaces.ts",
     "test:admin": "tsx --env-file-if-exists=.env.local tests/site-admin.ts",
     "build:vercel": "next build && tsx scripts/vercel-migrate.ts",
     "assistant": "tsx clients/assistant/cli.ts",
-    "test:mcp": "tsx --env-file-if-exists=.env.local tests/mcp-http.ts"
+    "test:mcp": "tsx --env-file-if-exists=.env.local tests/mcp-http.ts",
+    "test:credits": "tsx --env-file-if-exists=.env.local tests/cloud-credits.ts",
+    "test:billing-settings": "tsx --env-file-if-exists=.env.local tests/billing-settings.ts",
+    "test:stripe": "tsx --env-file-if-exists=.env.local tests/stripe.ts",
+    "test:models": "tsx --test tests/model-providers.test.ts"
   },
   "dependencies": {
     "@better-auth/oauth-provider": "^1.7.29",
@@ -43,6 +48,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "robots-parser": "^3.1.2",
+    "stripe": "^23.2.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },

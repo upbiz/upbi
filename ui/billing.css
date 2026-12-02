@@ -1,0 +1,285 @@
+.bill-shell {
+  max-width: 68rem;
+  margin: auto;
+  padding: clamp(1.35rem, 4.5vw, 4rem) clamp(1.15rem, 4.5vw, 3rem) 4rem;
+}
+.bill-back,
+.bill-bottom a,
+.bill-section-heading a {
+  font-size: 0.9rem;
+  color: var(--muted);
+  text-underline-offset: 4px;
+}
+.bill-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+.bill-title,
+.bill-section-heading,
+.bill-actions,
+.bill-banner,
+.bill-bottom {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.bill-title {
+  margin: 1.4rem 0 1.8rem;
+}
+.bill-title h1 {
+  font-size: clamp(2.15rem, 5vw, 3.4rem);
+  line-height: 1.05;
+  letter-spacing: -0.06em;
+  font-weight: 620;
+}
+.bill-title .settings-kicker,
+.bill-banner .settings-kicker {
+  margin-bottom: 0.55rem;
+}
+.bill-banner {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: clamp(1.2rem, 3vw, 2rem);
+  background: var(--subtle);
+}
+.bill-banner h2 {
+  font-size: clamp(1.45rem, 3vw, 2.25rem);
+  line-height: 1.16;
+  letter-spacing: -0.043em;
+}
+.bill-banner h2 strong {
+  font-size: 1.15em;
+  font-variant-numeric: tabular-nums;
+}
+.bill-banner p:last-child,
+.bill-block > p,
+.bill-field-help {
+  margin: 0.55rem 0;
+  color: var(--muted);
+}
+.bill-block {
+  margin: clamp(1.7rem, 3.5vw, 3rem) 0;
+}
+.bill-block h2 {
+  font-size: 1.4rem;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.bill-block h3,
+.bill-edit legend {
+  font-size: 1.03rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.bill-section-heading {
+  margin-bottom: 0.8rem;
+}
+.bill-section-heading small,
+.bill-section-heading code,
+.bill-key-state,
+.bill-table td small,
+.bill-unavailable,
+.bill-empty {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.bill-label {
+  font-size: 0.75rem;
+  font-weight: 580;
+  color: var(--settings-accent);
+  padding: 0.18rem 0.46rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.bill-plan-grid,
+.bill-models {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  gap: 0.85rem;
+}
+.bill-plan,
+.bill-edit {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  padding: 1.15rem;
+}
+.bill-plan {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+}
+.bill-plan .bill-amount {
+  font-size: 1.7rem;
+  line-height: 1.2;
+  font-weight: 625;
+  letter-spacing: -0.035em;
+  margin: 1rem 0 0.35rem;
+}
+.bill-amount small {
+  font-size: 0.87rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--muted);
+}
+.bill-plan > p:not(.bill-amount) {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 0 0 1.2rem;
+}
+.bill-plan > :last-child {
+  margin-top: auto;
+}
+.bill-rates {
+  margin: 0;
+}
+.bill-rates > div {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.bill-rates dd {
+  margin: 0;
+  color: var(--muted);
+  text-align: right;
+}
+.bill-rates .bill-label {
+  margin-left: 0.3rem;
+}
+.bill-table-frame {
+  overflow: auto;
+}
+.bill-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.88rem;
+}
+.bill-table th,
+.bill-table td {
+  padding: 0.72rem 0.8rem 0.72rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bill-table th {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 550;
+}
+.bill-table td small {
+  display: block;
+  max-width: 23rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.bill-notice,
+.bill-empty {
+  background: var(--subtle);
+  border-left: 3px solid var(--settings-accent);
+  padding: 0.8rem 1rem;
+  margin: 1rem 0;
+}
+.bill-bottom {
+  justify-content: flex-start;
+  gap: 1.4rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+}
+.bill-edit {
+  margin: 0.75rem 0;
+}
+.bill-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: 0.8rem;
+}
+.bill-edit label,
+.bill-edit fieldset {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  font-size: 0.86rem;
+  font-weight: 520;
+}
+.bill-edit input:not([type="checkbox"]),
+.bill-edit select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.53rem 0.68rem;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--canvas);
+  border-radius: 5px;
+  line-height: 1.4;
+  font-size: 0.95rem;
+}
+.bill-edit select {
+  max-width: 24rem;
+}
+.bill-edit .bill-wide {
+  grid-column: 1/-1;
+}
+.bill-edit .bill-actions {
+  margin-top: 0.85rem;
+}
+.bill-edit .bill-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.bill-edit input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--settings-accent);
+  margin: 0;
+}
+.bill-models {
+  margin: 1rem 0;
+}
+.bill-models fieldset {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.8rem;
+  gap: 0.7rem;
+}
+.bill-models legend {
+  padding: 0 0.2rem;
+}
+.bill-edit .bill-field-help {
+  font-weight: 400;
+  font-size: 0.875rem;
+  align-self: center;
+}
+.bill-shell > .bill-block > .set-button {
+  margin-top: 0.75rem;
+}
+@media (max-width: 620px) {
+  .bill-banner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .bill-plan-grid {
+    grid-template-columns: 1fr;
+  }
+  .bill-section-heading {
+    align-items: baseline;
+  }
+  .bill-title {
+    gap: 0.5rem;
+  }
+  .bill-title .set-button {
+    padding: 0.4rem 0.6rem;
+  }
+  .bill-rates dt,
+  .bill-rates dd {
+    font-size: 0.9rem;
+  }
+}

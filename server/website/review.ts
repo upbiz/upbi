@@ -20,6 +20,8 @@ export async function challenge(db: Db, brain: string, actor: string) {
   const m = await membership(db, brain, actor);
   if (
     !m.site_key ||
+    m.role === "viewer" ||
+    m.role === "editor" ||
     (
       await db.query(
         "SELECT 1 FROM website_members WHERE brain=$1 AND role='owner'",
@@ -87,20 +89,30 @@ export async function reviewFinding(
 ) {
   const m = await membership(db, brain, actor),
     owner = m.role === "owner";
+  if (m.role === "viewer") throw forbidden();
   const record = (
     await db.query(
-      `SELECT w.*,k.data,k.revision,k.approved FROM website_records w JOIN knowledge k ON k.brain=w.brain AND k.id=w.id
+      `SELECT w.*,k.data,k.revision,k.approved,k.visibility,s.active AS source_active
+       FROM website_records w JOIN knowledge k ON k.brain=w.brain AND k.id=w.id
+       JOIN sources s ON s.brain=k.brain AND s.id=k.source_id
     WHERE w.brain=$1 AND w.id=$2`,
       [brain, input.recordId],
     )
   ).rows[0];
   if (!record) throw unavailable();
   if (
+    m.role === "editor" &&
+    (record.visibility === "private" || !record.source_active)
+  )
+    throw unavailable();
+  if (
     !owner &&
+    !(m.role === "editor" && record.approved) &&
     !["company", "contact"].includes(record.natural_key) &&
     !(
       await db.query(
-        "SELECT 1 FROM website_findings WHERE brain=$1 AND record_id=$2 AND (actor IS NULL OR actor=$3) LIMIT 1",
+        `SELECT 1 FROM website_findings f JOIN sources s ON s.brain=f.brain AND s.id=f.source_id AND s.active
+         WHERE f.brain=$1 AND f.record_id=$2 AND (f.actor IS NULL OR f.actor=$3) LIMIT 1`,
         [brain, record.id, actor],
       )
     ).rowCount

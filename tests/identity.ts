@@ -19,6 +19,7 @@ import {
   verifiedRequest,
 } from "../server/auth/consent";
 import { linkOpenAIUser, verifiedOpenAIIdentity } from "../server/auth/openai";
+import { configureSocialFixtures, verifySocialLogins } from "./social-login";
 
 async function main() {
   const dbUrl = new URL(process.env.DATABASE_URL!);
@@ -38,6 +39,7 @@ async function main() {
     process.env.BETTER_AUTH_SECRET = randomBytes(40).toString("base64url");
     process.env.RESEND_API_KEY = "local-delivery-fixture";
     process.env.OPENAI_SIGNIN_CLIENT_ID = "fixture-client";
+    configureSocialFixtures();
     delete process.env.OPENAI_SIGNIN_CLIENT_SECRET;
     const openai = "https://auth.openai.com";
     const keys = await generateKeyPair("RS256");
@@ -354,6 +356,7 @@ async function main() {
       (await userSession(new Headers({ cookie: linked.cookies })))?.user.id,
       first.session.user.id,
     );
+    await verifySocialLogins(origin);
     console.log(
       "Passed: two sign-ins, consent, record allowlist, OAuth PKCE/token, resource scope, suspension, expiry, revocation and full ChatGPT identity callback and explicit linking. Mail delivery and upstream identity responses are fixtures.",
     );

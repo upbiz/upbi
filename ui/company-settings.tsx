@@ -1948,6 +1948,9 @@ export function CompanySettings({
               )}
             </a>
           ))}
+          <a href={"/workspace/" + encodeURIComponent(brain) + "/billing"}>
+            <ReaderIcon /> Billing and usage
+          </a>
         </nav>
         <a className="set-grants-link" href="/consent/grants">
           <Share1Icon />

@@ -4,6 +4,14 @@ Use the same open-source Next.js application and PostgreSQL schema for a self-ho
 
 ## Identity and first ownership
 
+### Workspace teams
+
+In **Workspaces → Team**, the verified owner can invite people by email or create an invitation link to deliver directly. Each link expires in seven days and requires sign-in with the matching verified email. Reissuing an invitation invalidates the earlier link. Owners can cancel a pending invitation, change a role, or remove a member. Role changes apply to the next request, including requests from existing sessions.
+
+Viewers can read the graph’s approved, shareable company knowledge. Editors can also attach evidence to a proposed correction. The owner reviews corrections, manages the team, and grants apps access. A contributor who starts a brain from a public website can suggest information independently. Private evidence stays visible to its contributor and the owner. Team memberships and invitations are local to each installation.
+
+### Configure sign-in
+
 Set one canonical, externally reachable `UPBI_BASE_URL`, such as `https://brain.example.com`. Use an origin with no path. HTTP on loopback is supported for local development. Set `DATABASE_URL` and a persistent random `BETTER_AUTH_SECRET` for the web server and worker. Run `pnpm db:migrate` from each new release before routing requests to it. The migrator tracks checksums in PostgreSQL and serializes concurrent migration attempts.
 
 | Sign-in option | Installation settings | Callback or delivery |

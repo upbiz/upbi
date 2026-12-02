@@ -18,6 +18,7 @@ import {
   ReloadIcon,
 } from "@radix-ui/react-icons";
 import type { WebsiteBrain } from "@/server/website/types";
+import { canRunWebsiteScan, websiteRoleLabel } from "@/server/website/types";
 import { Graph } from "./graph";
 import {
   CanvasHeading,
@@ -89,7 +90,8 @@ export function WebsiteView({
   const id = b?.id,
     run = b?.run,
     scanning = pending > 0,
-    assistantMode = b?.scanMode === "assistant";
+    assistantMode = b?.scanMode === "assistant",
+    observeScan = assistantMode || (b ? !canRunWebsiteScan(b.role) : false);
   const select = (id: string) => {
     setSelected(id);
     setPanel("record");
@@ -122,7 +124,7 @@ export function WebsiteView({
   }, []);
   useEffect(() => {
     if (!id || !scanning) return;
-    if (assistantMode) {
+    if (observeScan) {
       const timer = setInterval(() => void refresh(id), 5000);
       return () => clearInterval(timer);
     }
@@ -157,7 +159,7 @@ export function WebsiteView({
       }
     })();
     return () => ctl.abort();
-  }, [id, run, scanning, retry, refresh, assistantMode]);
+  }, [id, run, scanning, retry, refresh, observeScan]);
   const act = async (route: string, body?: Record<string, unknown>) => {
     if (!id) return null;
     mutation.current++;
@@ -389,7 +391,7 @@ export function WebsiteView({
     <Studio
       name={b?.name ?? "Company brains"}
       companies={b?.companies ?? companies}
-      role={b ? (b.role === "owner" ? "Owner" : "Contributor") : "Guest"}
+      role={b ? websiteRoleLabel[b.role] : "Guest"}
       panel={panel}
       onPanel={navigate}
       onFind={find}
@@ -432,7 +434,7 @@ export function WebsiteView({
         {b && (
           <div className="workspace-shortcuts">
             <a href={"/workspace/" + b.id}>Workspace settings</a>
-            {assistantMode && scanning && (
+            {assistantMode && scanning && b.role === "owner" && (
               <a href={"/workspace/" + b.id + "#scan"}>
                 Continue with an assistant
               </a>

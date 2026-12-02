@@ -26,12 +26,22 @@ export type WebPage = {
   error: string | null;
   excerpt: string | null;
 };
+export type WebsiteRole = "owner" | "contributor" | "editor" | "viewer";
+export const websiteRoleLabel = {
+  owner: "Owner",
+  contributor: "Contributor",
+  editor: "Editor",
+  viewer: "Viewer",
+} satisfies Record<WebsiteRole, string>;
+export const canRunWebsiteScan = (role: WebsiteRole) =>
+  role === "owner" || role === "contributor";
+
 export type WebsiteBrain = {
   id: string;
   name: string;
   site: string | null;
   url: string | null;
-  role: "owner" | "contributor";
+  role: WebsiteRole;
   claimed: boolean;
   run: string;
   scanMode: "assistant" | "shared" | "upbi";

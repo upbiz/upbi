@@ -34,6 +34,8 @@ pnpm exec next start --hostname 0.0.0.0 --port 3000
 
 To keep a self-hosted brain and its Cloud counterpart in sync, create a pairing code on Cloud, enter it in the matching self-hosted workspace, and run the worker. The owner on each side chooses additional evidence and team memories to share. [Pair the two workspaces](docs/assistant-and-sync.md#pair-a-self-hosted-workspace-with-cloud)
 
+See the [Cloud plans, teams, and extraction guide](docs/cloud-billing.md) for usage limits, model setup, and Stripe sandbox testing.
+
 ### Enable Continue with ChatGPT
 
 Request an OpenAI website OAuth client for the installation's exact callback, such as `https://brain.example.com/api/auth/siwc/callback`. Set `OPENAI_SIGNIN_CLIENT_ID` and, for a client registered with `client_secret_basic`, `OPENAI_SIGNIN_CLIENT_SECRET`. Restart the app and visit `/sign-in`. OpenAI currently offers website client registration through a limited partner program. UPBI implements the documented web flow and issues its own session. [OpenAI website guide](https://developers.openai.com/siwc/website) · [Request a client ID](https://developers.openai.com/siwc/request-client-id)

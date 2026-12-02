@@ -13,6 +13,7 @@ import { queuePage } from "./website/store";
 import { siteKey } from "./website/extract";
 import { webUrl } from "./website/fetch";
 import { z } from "zod";
+import { extendScan } from "./billing/credits";
 const strings = z.array(z.string().min(1).max(200)).max(250);
 export async function management(db: Db, brain: string, actor: string) {
   await requireOwner(db, brain, actor);
@@ -127,6 +128,11 @@ export async function change(db: Db, brain: string, actor: string, body: any) {
         )
       ).rows[0];
     if (!w.start_url) throw bad();
+    const alreadyApproved = await db.query(
+      "SELECT 1 FROM scan_hosts WHERE brain=$1 AND host=$2 AND approved",
+      [brain, host],
+    );
+    if (alreadyApproved.rowCount) return { host };
     const primaryPending = await db.query(
       "SELECT 1 FROM website_pages WHERE brain=$1 AND run_id=$2 AND status IN ('reading','queued') LIMIT 1",
       [brain, w.run_id],
@@ -137,6 +143,7 @@ export async function change(db: Db, brain: string, actor: string, body: any) {
         "primary_pending",
         "Finish the current site before adding a domain.",
       );
+    const run = await extendScan(db, brain, w.run_id, id(), actor);
     await db.query(
       "INSERT INTO scan_hosts(brain,host,approved) VALUES($1,$2,true) ON CONFLICT(brain,host) DO UPDATE SET approved=true",
       [brain, host],
@@ -150,7 +157,7 @@ export async function change(db: Db, brain: string, actor: string, body: any) {
     for (const r of discoveries.length
       ? discoveries
       : [{ url: "https://" + host + "/", kind: "page" }])
-      await queuePage(db, brain, w.run_id, r.url, host, 1000, null, r.kind);
+      await queuePage(db, brain, run, r.url, host, 1000, null, r.kind);
     return { host };
   }
   if (op === "forget" || op === "share-memory") {

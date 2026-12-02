@@ -216,6 +216,7 @@ export function AdminConsole({ userId }: { userId: string }) {
               {title}
             </a>
           ))}
+          <a href="/admin/billing"><DashboardIcon /> Billing configuration</a>
         </nav>
       </aside>
       <div className="settings-content">

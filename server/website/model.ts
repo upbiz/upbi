@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { transaction } from "../db";
 import type { WebsitePage } from "./extract";
+import { cloudBilling, reserveExtraction } from "../billing/credits";
+import { extractWithProvider, type ExtractionResult } from "../model-providers";
 const output = z
   .array(
     z.object({
@@ -13,6 +15,32 @@ const output = z
   )
   .max(15);
 export async function addModelObservations(
+  brain: string,
+  run: string,
+  page: WebsitePage,
+  pageId: string,
+): Promise<{ page: WebsitePage; modelResult?: ExtractionResult }> {
+  if (cloudBilling()) {
+    if (!page.excerpt) return { page };
+    const selected = await transaction((db) =>
+      reserveExtraction(db, brain, run, pageId),
+    );
+    if (!selected) return { page };
+    const result = await extractWithProvider({
+      ...selected,
+      url: page.url,
+      excerpt: page.excerpt,
+    });
+    return {
+      page: result.ok
+        ? { ...page, candidates: [...page.candidates, ...result.candidates] }
+        : page,
+      modelResult: result,
+    };
+  }
+  return { page: await selfHostedObservations(brain, run, page) };
+}
+async function selfHostedObservations(
   brain: string,
   run: string,
   page: WebsitePage,

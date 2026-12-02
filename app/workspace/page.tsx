@@ -5,7 +5,13 @@ import { hash } from "@/server/common";
 import { transaction } from "@/server/db";
 import { adminRole, currentUser } from "@/server/site-access";
 import { SettingsHeader } from "@/ui/company-settings";
-import { CubeIcon, GearIcon, PlusIcon } from "@radix-ui/react-icons";
+import { websiteRoleLabel, type WebsiteRole } from "@/server/website/types";
+import {
+  CubeIcon,
+  GearIcon,
+  PersonIcon,
+  PlusIcon,
+} from "@radix-ui/react-icons";
 import "@/ui/settings.css";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +27,10 @@ export default async function Workspaces() {
       await db.query<{
         id: string;
         name: string;
-        role: string;
+        role: WebsiteRole;
         domain: string | null;
       }>(
-        `SELECT b.id, CASE WHEN m.role='owner' THEN b.name ELSE coalesce(w.site_key,b.name) END AS name,
+        `SELECT b.id, CASE WHEN m.role<>'contributor' THEN b.name ELSE coalesce(w.site_key,b.name) END AS name,
          m.role,w.site_key AS domain FROM website_members m
        JOIN brains b ON b.id=m.brain JOIN website_brains w ON w.brain=m.brain
        LEFT JOIN site_workspace_status s ON s.brain=m.brain
@@ -91,9 +97,20 @@ export default async function Workspaces() {
                 <small>
                   {company.domain || "Manual workspace"}{" "}
                   <span aria-hidden="true">·</span>{" "}
-                  {company.role === "owner" ? "Owner" : "Contributor"}
+                  {websiteRoleLabel[company.role]}
                 </small>
               </div>
+              {company.role === "owner" && (
+                <a
+                  className="set-button compact"
+                  aria-label={"Team for " + company.name}
+                  href={
+                    "/workspace/" + encodeURIComponent(company.id) + "/team"
+                  }
+                >
+                  <PersonIcon /> Team
+                </a>
+              )}
               {company.role === "owner" && (
                 <a
                   className="set-button compact"
