@@ -149,6 +149,8 @@ export async function reviewFinding(
   if (!["suggest", "approve"].includes(input.action)) throw bad();
   if (input.action === "approve") {
     ownerOnly(m);
+    if (record.visibility === "private" && (input.grantIds?.length ?? 0) > 0)
+      throw forbidden();
     if (input.revision !== record.revision)
       throw new HttpError(
         409,
@@ -229,6 +231,7 @@ export async function reviewFinding(
     recipients.some((g) => !active.some((a) => a.id === g))
   )
     throw bad();
+  if (record.visibility === "private") return;
   if (record.kind === "Fact" || record.kind === "ICP")
     await shareEntry(
       db,

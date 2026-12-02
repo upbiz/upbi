@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { bad, HttpError } from "../common";
-export const providerId = z.enum(["drive", "hubspot"]);
+export const providerId = z.enum(["drive", "hubspot", "stripe", "quickbooks"]);
 export type Provider = z.infer<typeof providerId>;
 const fileScope = "https://www.googleapis.com/auth/drive.file";
 const hubScopes = [
@@ -9,10 +9,17 @@ const hubScopes = [
   "crm.objects.deals.read",
 ];
 export const hubspotSegmentScope = "crm.lists.read";
-export const providerNames = { drive: "Google Drive", hubspot: "HubSpot" };
+export const providerNames = {
+  drive: "Google Drive",
+  hubspot: "HubSpot",
+  stripe: "Stripe",
+  quickbooks: "QuickBooks Online",
+};
 export function connectorConfig(provider: Provider) {
+  if (provider === "stripe") return;
   const drive = provider === "drive";
-  const prefix = drive ? "GOOGLE_DRIVE" : "HUBSPOT";
+  const quickbooks = provider === "quickbooks";
+  const prefix = drive ? "GOOGLE_DRIVE" : quickbooks ? "QUICKBOOKS" : "HUBSPOT";
   const clientId = process.env[prefix + "_CLIENT_ID"];
   const secret = process.env[prefix + "_CLIENT_SECRET"];
   if (!clientId || !secret) return;
@@ -26,11 +33,19 @@ export function connectorConfig(provider: Provider) {
     appId,
     authority: drive
       ? "https://accounts.google.com/o/oauth2/v2/auth"
-      : "https://app.hubspot.com/oauth/authorize",
+      : quickbooks
+        ? "https://appcenter.intuit.com/connect/oauth2"
+        : "https://app.hubspot.com/oauth/authorize",
     token: drive
       ? "https://oauth2.googleapis.com/token"
-      : "https://api.hubapi.com/oauth/2026-03/token",
-    scope: drive ? fileScope : hubScopes.join(" "),
+      : quickbooks
+        ? "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer"
+        : "https://api.hubapi.com/oauth/2026-03/token",
+    scope: drive
+      ? fileScope
+      : quickbooks
+        ? "com.intuit.quickbooks.accounting"
+        : hubScopes.join(" "),
   };
 }
 const upstream = (status?: number) =>
@@ -76,9 +91,13 @@ async function request(url: string, init: RequestInit) {
     throw upstream();
   }
 }
-async function json(url: string, init: RequestInit): Promise<unknown> {
+export async function sourceJson(
+  url: string,
+  init: RequestInit,
+): Promise<unknown> {
   return readJson(await request(url, init));
 }
+const json = sourceJson;
 async function readJson(response: Response): Promise<unknown> {
   try {
     return JSON.parse(await readBounded(response));
@@ -87,14 +106,15 @@ async function readJson(response: Response): Promise<unknown> {
     throw upstream();
   }
 }
-const bearer = (token: string) => ({
-  headers: { Authorization: "Bearer " + token },
+export const bearer = (token: string) => ({
+  headers: { Authorization: "Bearer " + token, Accept: "application/json" },
 });
 export type Credentials = {
   access: string;
   refresh: string;
   expires: number;
   account?: string;
+  sandbox?: boolean;
 };
 const tokenSchema = z.object({
   access_token: z.string().min(1).max(12000),
@@ -115,12 +135,27 @@ export async function exchange(
       "source_setup",
       "Configure this provider before connecting.",
     );
+  const quickbooks = provider === "quickbooks";
+  const headers: Record<string, string> = {
+    "Content-Type": "application/x-www-form-urlencoded",
+    Accept: "application/json",
+  };
+  if (quickbooks)
+    headers.Authorization =
+      "Basic " +
+      Buffer.from(credentials.clientId + ":" + credentials.secret).toString(
+        "base64",
+      );
   const payload = await json(credentials.token, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers,
     body: new URLSearchParams({
-      client_id: credentials.clientId,
-      client_secret: credentials.secret,
+      ...(quickbooks
+        ? {}
+        : {
+            client_id: credentials.clientId,
+            client_secret: credentials.secret,
+          }),
       ...values,
     }),
   });
@@ -145,6 +180,7 @@ export async function exchange(
     refresh,
     expires: Date.now() + token.expires_in * 1000,
     account: token.hub_id === undefined ? prior?.account : String(token.hub_id),
+    sandbox: prior?.sandbox,
   };
 }
 export type SourceItem = {
@@ -154,6 +190,9 @@ export type SourceItem = {
   excerpt: string;
   url?: string;
   related?: string[];
+  targetIds?: string[];
+  edgeLabel?: string;
+  private?: boolean;
   kind?: "ICP";
 };
 const clean = (s: string, max: number) =>
@@ -223,6 +262,36 @@ export async function driveItem(
     url: "https://drive.google.com/open?id=" + file,
   };
 }
+
+export async function drivePolicy(
+  access: string,
+  file: string,
+  targetIds: string[],
+) {
+  const doc = await driveItem(access, file);
+  const paragraphs = doc.excerpt.split(/\r?\n/).map((line) => line.trim());
+  const relevant = paragraphs.filter(
+    (line) =>
+      line.length <= 500 &&
+      /\b(policies|policy|eligib\w*|pickup|pick-up|cutoff|refund\w*|escalat\w*|procedure\w*|step\s+\d|must|required|before|after)\b/i.test(
+        line,
+      ),
+  );
+  const quote = relevant.find(
+    (line) => line.length >= 30 && /[.!?]$/.test(line),
+  );
+  return {
+    ...doc,
+    key: "policy:" + file,
+    title: clean("Policy or SOP · " + doc.title, 120),
+    value: quote
+      ? `Document excerpt: ${quote}`
+      : "Review this document for applicable policies and procedures.",
+    targetIds,
+    edgeLabel: "Policy or SOP for",
+    private: true,
+  } satisfies SourceItem;
+}
 export const hubspotId = z.string().regex(/^\d{1,30}$/);
 const hubspotNumericId = z
   .union([hubspotId, z.number().int().nonnegative()])
@@ -291,6 +360,98 @@ export async function hubspotItems(tokens: Credentials) {
   return results.flat();
 }
 
+export async function hubspotDealOutcomes(tokens: Credentials) {
+  const base = "https://api.hubapi.com/crm/objects/2026-09/deals";
+  const properties = [
+    "dealname",
+    "closedate",
+    "hs_is_closed_won",
+    "hs_is_closed_lost",
+    "closed_won_reason",
+    "closed_lost_reason",
+  ];
+  const found = crmList.safeParse(
+    await json(base + "/search", {
+      method: "POST",
+      headers: {
+        ...bearer(tokens.access).headers,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        filterGroups: ["hs_is_closed_won", "hs_is_closed_lost"].map(
+          (propertyName) => ({
+            filters: [{ propertyName, operator: "EQ", value: "true" }],
+          }),
+        ),
+        sorts: [{ propertyName: "closedate", direction: "DESCENDING" }],
+        properties: ["dealname"],
+        limit: 20,
+      }),
+    }),
+  );
+  if (!found.success) throw upstream();
+  const rows = await Promise.all(
+    found.data.results.map(async ({ id }) => {
+      const query = new URLSearchParams({
+        properties: properties.join(","),
+        associations: "companies",
+      });
+      const detail = crmRecord.safeParse(
+        await json(`${base}/${id}?${query}`, bearer(tokens.access)),
+      );
+      if (!detail.success || detail.data.id !== id) throw upstream();
+      const p = detail.data.properties;
+      const won = p.hs_is_closed_won === "true",
+        lost = p.hs_is_closed_lost === "true";
+      const deal = hubspotRecord(detail.data, false, tokens.account);
+      const reason = won ? p.closed_won_reason : p.closed_lost_reason;
+      const value = clean(
+        [
+          won === lost
+            ? "No verified closed outcome"
+            : won
+              ? "Closed won"
+              : "Closed lost",
+          p.closedate?.slice(0, 10),
+          won !== lost && reason
+            ? `Recorded reason: ${clean(reason, 380)}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        550,
+      );
+      return {
+        ...deal,
+        key: `outcome:${id}`,
+        title: clean("Deal outcome · " + deal.title, 120),
+        value,
+        excerpt: value,
+        edgeLabel: "Outcome for company",
+        private: true,
+      } satisfies SourceItem;
+    }),
+  );
+  const companyIds = [
+    ...new Set(
+      rows
+        .flatMap((row) => row.related ?? [])
+        .map((key) => key.slice("company:".length)),
+    ),
+  ];
+  if (companyIds.length > 200)
+    throw new HttpError(
+      422,
+      "hubspot_outcomes_limit",
+      "These deals are linked to more than 200 companies. No outcomes were imported.",
+    );
+  const companies = await hubspotCompanies(tokens, companyIds);
+  return [
+    ...companies.map((row) => hubspotRecord(row, true, tokens.account)),
+    ...rows,
+  ];
+}
+
 const segmentSchema = z.object({
   listId: hubspotNumericId,
   name: z.string().min(1),
@@ -355,6 +516,31 @@ export async function hubspotSegments(access: string, query: string) {
   };
 }
 
+async function hubspotCompanies(tokens: Credentials, members: string[]) {
+  const batches = Array.from(
+    { length: Math.ceil(members.length / 100) },
+    (_, i) => members.slice(i * 100, (i + 1) * 100),
+  );
+  return (
+    await Promise.all(
+      batches.map(async (batch) => {
+        const records = companyBatch.safeParse(
+          await json(
+            "https://api.hubapi.com/crm/objects/2026-03/companies/batch/read",
+            hubspotBody(tokens.access, {
+              properties: companyProperties,
+              inputs: batch.map((id) => ({ id })),
+            }),
+          ),
+        );
+        if (!records.success) throw upstream();
+        const requested = new Set(batch);
+        return records.data.results.filter((row) => requested.has(row.id));
+      }),
+    )
+  ).flat();
+}
+
 export async function hubspotSegmentItems(tokens: Credentials, id: string) {
   if (!hubspotId.safeParse(id).success) throw bad();
   const info = z
@@ -387,29 +573,7 @@ export async function hubspotSegmentItems(tokens: Credentials, id: string) {
       "hubspot_segment_limit",
       "Choose a company segment with at most 500 members.",
     );
-  const members = [...ids];
-  const batches = Array.from(
-    { length: Math.ceil(members.length / 100) },
-    (_, i) => members.slice(i * 100, (i + 1) * 100),
-  );
-  const companies = (
-    await Promise.all(
-      batches.map(async (batch) => {
-        const records = companyBatch.safeParse(
-          await json(
-            "https://api.hubapi.com/crm/objects/2026-03/companies/batch/read",
-            hubspotBody(tokens.access, {
-              properties: companyProperties,
-              inputs: batch.map((id) => ({ id })),
-            }),
-          ),
-        );
-        if (!records.success) throw upstream();
-        const requested = new Set(batch);
-        return records.data.results.filter((row) => requested.has(row.id));
-      }),
-    )
-  ).flat();
+  const companies = await hubspotCompanies(tokens, [...ids]);
   const records = companies.map((row) =>
     hubspotRecord(row, true, tokens.account),
   );

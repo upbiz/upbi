@@ -15,6 +15,7 @@ export type WebRecord = {
   catalogPath?: readonly [string, string, string, string];
   value: string;
   approved: boolean;
+  visibility?: "private" | "grantable";
   revision: number;
   findings: Finding[];
 };

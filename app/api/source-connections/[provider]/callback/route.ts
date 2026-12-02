@@ -22,6 +22,7 @@ export async function GET(
       actorForUser(user.id),
       state,
       query.has("error") ? null : query.get("code"),
+      query.get("realmId"),
     );
     const url = new URL(sourcesPath(result.brain), origin);
     url.searchParams.set("connection", result.connected ? "success" : "error");

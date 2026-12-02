@@ -1,4 +1,6 @@
-# Google Drive and HubSpot sources
+# Source connections and imports
+
+A **source connection** authorizes a provider account for a brain. An **import** chooses which provider data to read and which knowledge to propose. Owners run imports from the source settings and review their findings in UPBI.
 
 In a claimed company brain, open **Source connections** as the owner. Connect the account, import, and open a finding from **Awaiting review**. New imported records are pending. The review drawer shows the source and lets the owner decide which app grants, if any, receive the approved fact. A reimport proposes changed content under the same record ID. If the owner corrected that record while a proposal was pending, the stale proposal can be dismissed and reviewed again against the current record.
 
@@ -33,3 +35,23 @@ An owner can import the first 50 companies and first 50 deals on demand. Only th
 After the HubSpot connection has segment access, an owner can grant an assistant **Read HubSpot company segments and submit their companies and ICP drafts for review** (`source:hubspot-segments`) for that brain. Call `list_hubspot_company_segments` with a `query` to find the segment ID. Call `import_hubspot_company_segment` with that `segmentId` and a stable `requestId` to submit findings. The tool uses the same import and review process as the picker. It requires `UPBI_MCP_WRITES=1`. A separate `brain:read` grant still controls access to the resulting approved ICP.
 
 [HubSpot OAuth setup](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/oauth/working-with-oauth)
+
+### Deal outcomes
+
+Use **HubSpot → Imports → Deal outcomes** for up to 20 recently closed deals. Each finding includes the outcome, reported close date, and recorded reason when provided. UPBI links an outcome to the associated HubSpot companies and any ICP whose source segment contains one of those companies. Outcomes begin as private findings and leave approved ICP summaries under owner control. [HubSpot CRM search](https://developers.hubspot.com/docs/api-reference/latest/crm/search-the-crm)
+
+### Policies and SOPs
+
+Use **Google Drive → Imports → Policies and SOPs** to select the documents and optionally link them to an approved offering or location. UPBI proposes an exact excerpt from the available text, keeps a source link, and starts the entry as private for review. The owner checks whether the excerpt is complete and applicable before relying on it. [Drive file export](https://developers.google.com/workspace/drive/api/guides/manage-downloads)
+
+### Stripe subscription outcomes
+
+Create a restricted key in the Stripe account or sandbox with **Subscriptions → Read** and leave other permissions at **None**. Enter the key in **Sources → Stripe**. UPBI encrypts it for the selected brain. This connection has separate credentials from UPBI Cloud checkout.
+
+**Subscription outcomes** proposes one aggregate per recurring price and UTC observation date. It includes counts for each subscription status and active or trialing subscriptions scheduled to cancel at period end. The import supports up to 200 subscriptions and rejects incomplete results. It retains aggregate counts and price identifiers, with no customer or payment details. A customer subscription can count under more than one recurring price. The snapshot measures current statuses by price. [Stripe restricted keys](https://docs.stripe.com/keys) · [Subscription API](https://docs.stripe.com/api/subscriptions/list)
+
+### QuickBooks Online
+
+Register an Intuit app, enable QuickBooks Online Accounting, and register `/api/source-connections/quickbooks/callback` at your UPBI origin. Set `QUICKBOOKS_CLIENT_ID` and `QUICKBOOKS_CLIENT_SECRET` with the matching Sandbox or Production credentials. The connector defaults to sandbox. Set `QUICKBOOKS_ENVIRONMENT=production` only when the Intuit production app and callbacks are approved and configured.
+
+**Monthly profit and loss** proposes private accrual totals for a completed month and keeps the currency and accounting basis. UPBI reads the report and keeps only income, cost of goods sold, gross profit, operating expenses, and net income totals supplied by the report. The authorization uses Intuit’s Accounting scope, and UPBI limits its requests to verifying the company and reading the report. [Intuit OAuth](https://developer.intuit.com/app/developer/qbo/docs/develop/authentication-and-authorization/oauth-2.0) · [Reports API](https://static.developer.intuit.com/output_html/qbo/docs/workflows/run-reports.html)

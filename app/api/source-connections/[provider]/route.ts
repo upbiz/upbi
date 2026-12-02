@@ -5,6 +5,7 @@ import { importSource } from "@/server/connections/import";
 import {
   beginConnection,
   connectionToken,
+  connectStripe,
   disconnectSource,
 } from "@/server/connections/oauth";
 import {
@@ -14,12 +15,17 @@ import {
   hubspotSegments,
   providerId,
 } from "@/server/connections/providers";
+import { reportMonth, restrictedStripeKey } from "@/server/connections/finance";
 import { transaction } from "@/server/db";
 import { json, problem } from "@/server/http";
 import { limitedJson, sameOrigin } from "@/server/requests";
 import { currentUser } from "@/server/site-access";
 
 const brainId = z.uuid();
+const files = z
+  .array(z.string().regex(/^[A-Za-z0-9_-]{6,200}$/))
+  .min(1)
+  .max(10);
 const input = z.discriminatedUnion("action", [
   z.strictObject({
     brain: brainId,
@@ -38,11 +44,27 @@ const input = z.discriminatedUnion("action", [
   z.strictObject({
     brain: brainId,
     action: z.literal("import"),
-    files: z
-      .array(z.string().regex(/^[A-Za-z0-9_-]{6,200}$/))
-      .min(1)
-      .max(10)
-      .optional(),
+    files: files.optional(),
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("connect-stripe"),
+    key: restrictedStripeKey,
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("import-policies"),
+    files,
+    targets: z.array(brainId).max(2),
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.enum(["import-deal-outcomes", "import-subscription-outcomes"]),
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("import-profit-loss"),
+    month: reportMonth,
   }),
 ]);
 
@@ -84,6 +106,11 @@ export async function POST(
       await transaction((db) => disconnectSource(db, brain, actor, source));
       return json({ disconnected: true });
     }
+    if (operation.action === "connect-stripe") {
+      if (source !== "stripe") throw bad();
+      await transaction((db) => connectStripe(db, brain, actor, operation.key));
+      return json({ connected: true });
+    }
     if (action === "picker") {
       const config = connectorConfig(source);
       if (source !== "drive" || !config) throw unavailable();
@@ -107,8 +134,35 @@ export async function POST(
       return json(
         await importSource(brain, actor, source, [], operation.segmentId),
       );
+    if (operation.action === "import-policies")
+      return json(
+        await importSource(brain, actor, source, operation.files, undefined, {
+          kind: "drive-policies",
+          targets: operation.targets,
+        }),
+      );
+    if (operation.action === "import-deal-outcomes")
+      return json(
+        await importSource(brain, actor, source, [], undefined, {
+          kind: "hubspot-outcomes",
+        }),
+      );
+    if (operation.action === "import-subscription-outcomes")
+      return json(
+        await importSource(brain, actor, source, [], undefined, {
+          kind: "stripe-outcomes",
+        }),
+      );
+    if (operation.action === "import-profit-loss")
+      return json(
+        await importSource(brain, actor, source, [], undefined, {
+          kind: "quickbooks-profit-loss",
+          month: operation.month,
+        }),
+      );
     if (
       operation.action !== "import" ||
+      (source !== "drive" && source !== "hubspot") ||
       (source === "drive") !== Boolean(operation.files?.length)
     )
       throw bad();

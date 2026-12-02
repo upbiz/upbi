@@ -270,6 +270,7 @@ export async function snapshot(
             : undefined,
         value,
         approved: approvedRead,
+        ...(owner ? { visibility: r.visibility } : {}),
         revision: owner || approvedRead ? r.revision : 0,
         findings: visible.map(
           (f) =>
@@ -313,8 +314,11 @@ export async function snapshot(
   const sourceRelationships = owner
     ? (
         await db.query<{ from: string; to: string; label: string }>(
-          `SELECT from_id AS "from",to_id AS "to",label
-      FROM source_connector_edges WHERE brain=$1 ORDER BY from_id,to_id`,
+          `SELECT from_id AS "from",to_id AS "to",label FROM source_connector_edges WHERE brain=$1
+           UNION SELECT outcome.from_id, member.from_id, 'Outcome evidence for ICP'
+           FROM source_connector_edges outcome JOIN source_connector_edges member
+             ON member.brain=outcome.brain AND member.to_id=outcome.to_id AND member.label='Member of source segment'
+           WHERE outcome.brain=$1 AND outcome.label='Outcome for company' ORDER BY 1,2,3`,
           [brain],
         )
       ).rows

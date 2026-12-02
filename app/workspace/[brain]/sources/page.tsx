@@ -23,7 +23,7 @@ export default async function Page({
   const user = await currentUser(new Headers(await headers()));
   if (!user)
     redirect("/sign-in?returnTo=" + encodeURIComponent(sourcesPath(brain)));
-  const { sources, name, pending } = await transaction(async (db) => {
+  const { sources, name, pending, targets } = await transaction(async (db) => {
     const sources = await sourceSettings(db, brain, actorForUser(user.id));
     const { rows } = await db.query<{ name: string }>(
       "SELECT name FROM brains WHERE id=$1",
@@ -37,7 +37,18 @@ export default async function Page({
         [brain],
       )
     ).rows;
-    return { sources, name: rows[0].name, pending };
+    const targets = (
+      await db.query<{
+        id: string;
+        label: string;
+        kind: "Offering" | "Location";
+      }>(
+        `SELECT w.id,w.label,w.kind FROM website_records w JOIN knowledge k USING(brain,id)
+       WHERE w.brain=$1 AND w.kind IN ('Offering','Location') AND k.approved ORDER BY w.kind,w.label,w.id`,
+        [brain],
+      )
+    ).rows;
+    return { sources, name: rows[0].name, pending, targets };
   }, true).catch((error: unknown) => {
     if (error instanceof HttpError && error.status === 404) notFound();
     throw error;
@@ -50,6 +61,7 @@ export default async function Page({
         brain={brain}
         initial={sources}
         pending={pending}
+        targets={targets}
         returned={connection}
       />
     </div>

@@ -1,4 +1,4 @@
-import { digest, HttpError, id } from "../common";
+import { bad, digest, HttpError, id } from "../common";
 import { lockBrain, transaction, type Db } from "../db";
 import { evidence } from "../ingestion";
 import { requireOwner } from "../site-access";
@@ -6,11 +6,21 @@ import { ensureRecord } from "../website/store";
 import { connectionToken } from "./oauth";
 import {
   driveItem,
+  drivePolicy,
+  hubspotDealOutcomes,
   hubspotItems,
   hubspotSegmentItems,
   providerNames,
   type Provider,
+  type SourceItem,
 } from "./providers";
+import { quickbooksProfitAndLoss, stripeOutcomes } from "./finance";
+
+type ImportOptions =
+  | { kind: "drive-policies"; targets: string[] }
+  | { kind: "hubspot-outcomes" }
+  | { kind: "stripe-outcomes" }
+  | { kind: "quickbooks-profit-loss"; month: string };
 
 export async function importSource(
   brain: string,
@@ -18,9 +28,17 @@ export async function importSource(
   provider: Provider,
   files: string[],
   segmentId?: string,
+  options?: ImportOptions,
 ) {
   return transaction(
-    await prepareSourceImport(brain, actor, provider, files, segmentId),
+    await prepareSourceImport(
+      brain,
+      actor,
+      provider,
+      files,
+      segmentId,
+      options,
+    ),
   );
 }
 
@@ -30,7 +48,10 @@ export async function prepareSourceImport(
   provider: Provider,
   files: string[],
   segmentId?: string,
+  options?: ImportOptions,
 ) {
+  if (options && !options.kind.startsWith(provider + "-")) throw bad();
+  if (segmentId && (provider !== "hubspot" || options)) throw bad();
   const observedAt = new Date();
   const { tokens, generation } = await transaction((db) =>
     connectionToken(db, brain, actor, provider),
@@ -38,13 +59,28 @@ export async function prepareSourceImport(
   const segment = segmentId
     ? await hubspotSegmentItems(tokens, segmentId)
     : undefined;
-  const items = segment
+  const selectedFiles = [...new Set(files)];
+  const items: SourceItem[] = segment
     ? [...segment.companies, segment.profile]
-    : provider === "drive"
-      ? await Promise.all(
-          [...new Set(files)].map((file) => driveItem(tokens.access, file)),
-        )
-      : await hubspotItems(tokens);
+    : options?.kind === "hubspot-outcomes"
+      ? await hubspotDealOutcomes(tokens)
+      : options?.kind === "stripe-outcomes"
+        ? await stripeOutcomes(tokens, observedAt)
+        : options?.kind === "quickbooks-profit-loss"
+          ? await quickbooksProfitAndLoss(tokens, options.month, observedAt)
+          : options?.kind === "drive-policies"
+            ? await Promise.all(
+                selectedFiles.map((file) =>
+                  drivePolicy(tokens.access, file, options.targets),
+                ),
+              )
+            : provider === "drive"
+              ? await Promise.all(
+                  selectedFiles.map((file) => driveItem(tokens.access, file)),
+                )
+              : provider === "hubspot"
+                ? await hubspotItems(tokens)
+                : [];
   const key = (external: string) =>
     provider === "drive"
       ? external
@@ -62,6 +98,15 @@ export async function prepareSourceImport(
         "source_changed",
         "The connection changed during import. Try again.",
       );
+    if (options?.kind === "drive-policies" && options.targets.length) {
+      const targets = new Set(options.targets);
+      const validated = await db.query(
+        `SELECT w.id FROM website_records w JOIN knowledge k USING(brain,id)
+         WHERE w.brain=$1 AND w.id=ANY($2::text[]) AND w.kind IN ('Offering','Location') AND k.approved`,
+        [brain, [...targets]],
+      );
+      if (validated.rowCount !== targets.size) throw bad();
+    }
     const existing = (
       await db.query<{
         external_id: string;
@@ -95,6 +140,9 @@ export async function prepareSourceImport(
         excerpt: item.excerpt,
         url: item.url,
         ...(item.kind === "ICP" ? { members: item.related } : {}),
+        ...(item.targetIds?.length
+          ? { targets: [...new Set(item.targetIds)].sort() }
+          : {}),
       });
       if (old?.fingerprint === fingerprint) {
         await db.query(
@@ -118,6 +166,11 @@ export async function prepareSourceImport(
         item.value,
         source,
       );
+      if (item.private && !old)
+        await db.query(
+          "UPDATE knowledge SET visibility='private' WHERE brain=$1 AND id=$2",
+          [brain, record],
+        );
       const { revision } = (
         await db.query<{ revision: number }>(
           "SELECT revision FROM knowledge WHERE brain=$1 AND id=$2",
@@ -163,8 +216,9 @@ export async function prepareSourceImport(
     }
     for (const item of items) {
       if (
-        provider !== "hubspot" ||
-        (!item.key.startsWith("deal:") && item.kind !== "ICP")
+        !item.edgeLabel &&
+        !item.key.startsWith("deal:") &&
+        item.kind !== "ICP"
       )
         continue;
       const external = key(item.key),
@@ -178,8 +232,10 @@ export async function prepareSourceImport(
         "DELETE FROM source_connector_edges WHERE brain=$1 AND from_id=$2",
         [brain, from],
       );
-      for (const company of new Set(item.related ?? [])) {
-        const to = ids.get(key(company));
+      const targets = (item.related ?? []).map((external) =>
+        ids.get(key(external)),
+      );
+      for (const to of new Set([...targets, ...(item.targetIds ?? [])])) {
         if (to)
           await db.query(
             "INSERT INTO source_connector_edges(brain,from_id,to_id,label) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
@@ -187,9 +243,10 @@ export async function prepareSourceImport(
               brain,
               from,
               to,
-              item.kind === "ICP"
-                ? "Member of source segment"
-                : "Associated in HubSpot",
+              item.edgeLabel ??
+                (item.kind === "ICP"
+                  ? "Member of source segment"
+                  : "Associated in HubSpot"),
             ],
           );
       }

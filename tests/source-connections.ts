@@ -5,6 +5,7 @@ import { pool, transaction } from "../server/db";
 import { importSource } from "../server/connections/import";
 import {
   beginConnection,
+  connectStripe,
   connectionToken,
   disconnectSource,
   finishConnection,
@@ -12,7 +13,7 @@ import {
 } from "../server/connections/oauth";
 import { hubspotSegments } from "../server/connections/providers";
 import { reviewFinding } from "../server/website/review";
-import { snapshot, startCompany } from "../server/website/store";
+import { ensureRecord, snapshot, startCompany } from "../server/website/store";
 
 const actor = "owner-test-source",
   viewer = "viewer-test-source";
@@ -27,6 +28,9 @@ const environment = {
   GOOGLE_DRIVE_APP_ID: "1234",
   HUBSPOT_CLIENT_ID: "mock-hub",
   HUBSPOT_CLIENT_SECRET: "mock-hub-secret",
+  QUICKBOOKS_CLIENT_ID: "quickbooks-fixture",
+  QUICKBOOKS_CLIENT_SECRET: "quickbooks-fixture-secret",
+  QUICKBOOKS_ENVIRONMENT: "sandbox",
 };
 Object.assign(process.env, environment);
 let documentText = "Original support and escalation policy.",
@@ -46,8 +50,113 @@ const another = {
 const contacts = { listId: "11", name: "People", objectTypeId: "0-1" };
 let segmentAllowed = true,
   chamberMembership = "31";
+const stripeKey = "rk_test_fixturekey123456";
+let stripePaged = false;
 globalThis.fetch = async (input, init) => {
   const url = new URL(input.toString());
+  if (url.hostname === "api.stripe.com") {
+    assert.equal(init?.method ?? "GET", "GET");
+    assert.equal(url.pathname, "/v1/subscriptions");
+    assert.equal(url.searchParams.get("status"), "all");
+    assert.equal(
+      new Headers(init?.headers).get("Authorization"),
+      `Bearer ${stripeKey}`,
+    );
+    const price = {
+      id: "price_123",
+      nickname: "Team",
+      recurring: { interval: "month", interval_count: 1 },
+    };
+    const first = {
+      id: "sub_123",
+      status: "active",
+      livemode: false,
+      cancel_at_period_end: true,
+      items: { has_more: stripePaged, data: [{ price }, { price }] },
+      customer: "cus_NEVER_STORE",
+    };
+    return Response.json({
+      has_more: !url.searchParams.has("starting_after"),
+      data: url.searchParams.has("starting_after")
+        ? [
+            {
+              ...first,
+              id: "sub_456",
+              status: "canceled",
+              cancel_at_period_end: false,
+            },
+          ]
+        : [first],
+    });
+  }
+  if (url.hostname === "oauth.platform.intuit.com") {
+    assert.equal(
+      new Headers(init?.headers).get("Authorization"),
+      "Basic " +
+        Buffer.from("quickbooks-fixture:quickbooks-fixture-secret").toString(
+          "base64",
+        ),
+    );
+    assert.equal(
+      new URLSearchParams(String(init?.body)).has("client_secret"),
+      false,
+    );
+    return Response.json({
+      access_token: "qb-token",
+      refresh_token: "qb-refresh",
+      expires_in: 3600,
+    });
+  }
+  if (url.hostname === "sandbox-quickbooks.api.intuit.com") {
+    assert.equal(init?.method ?? "GET", "GET");
+    assert.equal(
+      new Headers(init?.headers).get("Authorization"),
+      "Bearer qb-token",
+    );
+    if (url.pathname.endsWith("/companyinfo/123"))
+      return Response.json({ CompanyInfo: { Id: "123" } });
+    assert.equal(url.pathname, "/v3/company/123/reports/ProfitAndLoss");
+    assert.equal(url.searchParams.get("start_date"), "2020-02-01");
+    assert.equal(url.searchParams.get("end_date"), "2020-02-29");
+    assert.equal(url.searchParams.get("accounting_method"), "Accrual");
+    assert.equal(url.searchParams.get("summarize_column_by"), "Total");
+    return Response.json({
+      Header: {
+        ReportName: "ProfitAndLoss",
+        StartPeriod: "2020-02-01",
+        EndPeriod: "2020-02-29",
+        Currency: "USD",
+        ReportBasis: "Accrual",
+      },
+      Columns: { Column: [{ ColType: "Account" }, { ColType: "Money" }] },
+      Rows: {
+        Row: [
+          {
+            group: "Income",
+            Rows: {
+              Row: [
+                {
+                  ColData: [
+                    { value: "Personal customer data" },
+                    { value: "125.00" },
+                  ],
+                },
+              ],
+            },
+            Summary: {
+              ColData: [{ value: "Total Income" }, { value: "125.00" }],
+            },
+          },
+          {
+            group: "NetIncome",
+            Summary: {
+              ColData: [{ value: "Net Income" }, { value: "-42.75" }],
+            },
+          },
+        ],
+      },
+    });
+  }
   if (
     url.host === "oauth2.googleapis.com" ||
     url.pathname === "/oauth/2026-03/token"
@@ -94,6 +203,33 @@ globalThis.fetch = async (input, init) => {
     new Headers(init?.headers).get("Authorization"),
     "Bearer hub-access-test",
   );
+  if (url.pathname === "/crm/objects/2026-09/deals/search") {
+    assert.equal(init?.method, "POST");
+    const { filterGroups } = JSON.parse(String(init.body));
+    assert.deepEqual(
+      filterGroups.map(
+        (group: { filters: { propertyName: string }[] }) =>
+          group.filters[0].propertyName,
+      ),
+      ["hs_is_closed_won", "hs_is_closed_lost"],
+    );
+    return Response.json({
+      results: [{ id: "21", properties: { dealname: "Spring deal" } }],
+    });
+  }
+  if (url.pathname === "/crm/objects/2026-09/deals/21") {
+    assert.equal(url.searchParams.get("associations"), "companies");
+    return Response.json({
+      id: "21",
+      properties: {
+        dealname: "Spring deal",
+        hs_is_closed_won: "true",
+        hs_is_closed_lost: "false",
+        closed_won_reason: "Partner referral",
+      },
+      associations: { companies: { results: [{ id: "14" }] } },
+    });
+  }
   if (url.pathname.startsWith("/crm/lists/2026-09/")) {
     if (!segmentAllowed) return new Response(null, { status: 403 });
     const suffix = url.pathname.slice("/crm/lists/2026-09/".length);
@@ -185,7 +321,7 @@ async function run() {
     );
     return key;
   });
-  const begin = async (provider: "drive" | "hubspot") =>
+  const begin = async (provider: "drive" | "hubspot" | "quickbooks") =>
     new URL(
       await transaction((db) => beginConnection(db, brain, actor, provider)),
     );
@@ -416,6 +552,157 @@ async function run() {
     ),
     true,
   );
+  assert.deepEqual(
+    await importSource(brain, actor, "hubspot", [], undefined, {
+      kind: "hubspot-outcomes",
+    }),
+    { checked: 2, pending: 1 },
+  );
+  const outcomes = await see();
+  const dealOutcome = outcomes.records.find(
+    (record) => record.label === "Deal outcome · Spring deal",
+  )!;
+  assert.match(dealOutcome.value, /Closed won.*Partner referral/);
+  assert.ok(
+    outcomes.sourceRelationships?.some(
+      (edge) =>
+        edge.from === dealOutcome.id &&
+        edge.to === chamber.id &&
+        edge.label === "Outcome evidence for ICP",
+    ),
+  );
+  assert.ok(
+    !outcomes.sourceRelationships?.some(
+      (edge) =>
+        edge.from === dealOutcome.id &&
+        edge.to === icps.find((row) => row.label.includes("Vendors"))!.id,
+    ),
+  );
+
+  const location = await transaction(async (db) => {
+    const source = (
+      await db.query<{ id: string }>(
+        "SELECT source_id AS id FROM knowledge WHERE brain=$1 AND id=$1",
+        [brain],
+      )
+    ).rows[0].id;
+    return ensureRecord(
+      db,
+      brain,
+      "test-location",
+      "Location",
+      "Market Kitchen",
+      "Market Kitchen",
+      source,
+      true,
+    );
+  });
+  documentText =
+    "This pickup policy applies before 7 a.m. local time at Market Kitchen.\nContact the site manager if the service door is closed.";
+  const policyImport = (targets: string[]) =>
+    importSource(brain, actor, "drive", ["fixtureDoc"], undefined, {
+      kind: "drive-policies",
+      targets,
+    });
+  await assert.rejects(policyImport([randomUUID()]), hasStatus(400));
+  assert.equal((await policyImport([location])).pending, 1);
+  assert.equal((await policyImport([location])).pending, 0);
+  const policies = await see();
+  const policy = policies.records.find((row) =>
+    row.label.startsWith("Policy or SOP"),
+  )!;
+  assert.match(policy.value, /before 7 a.m. local time at Market Kitchen/);
+  assert.ok(
+    policies.sourceRelationships?.some(
+      (edge) => edge.from === policy.id && edge.to === location,
+    ),
+  );
+  await approve({
+    recordId: policy.id,
+    revision: policy.revision,
+    findingId: policy.findings[0].id,
+  });
+  assert.ok(!(await see(viewer)).records.some((row) => row.id === policy.id));
+
+  const stripeImport = () =>
+    importSource(brain, actor, "stripe", [], undefined, {
+      kind: "stripe-outcomes",
+    });
+  await assert.rejects(
+    transaction((db) =>
+      connectStripe(db, brain, actor, "sk_test_unrestricted"),
+    ),
+    hasStatus(400),
+  );
+  await assert.rejects(
+    transaction((db) => connectStripe(db, brain, viewer, stripeKey)),
+    hasStatus(404),
+  );
+  await transaction((db) => connectStripe(db, brain, actor, stripeKey));
+  const sealed = (
+    await pool().query(
+      "SELECT credential FROM source_connections WHERE brain=$1 AND provider='stripe'",
+      [brain],
+    )
+  ).rows[0].credential;
+  assert.ok(!sealed.includes(stripeKey));
+  stripePaged = true;
+  await assert.rejects(
+    stripeImport(),
+    (error: unknown) =>
+      error instanceof HttpError && error.code === "stripe_incomplete",
+  );
+  stripePaged = false;
+  assert.deepEqual(await stripeImport(), { pending: 1, checked: 1 });
+  assert.equal((await stripeImport()).pending, 0);
+  const stripe = (await see()).records.find((row) =>
+    row.label.startsWith("Subscription outcomes"),
+  )!;
+  assert.match(
+    stripe.value,
+    /1 active,.*1 canceled,.*1 active or trialing set to cancel/,
+  );
+  assert.doesNotMatch(JSON.stringify(stripe), /NEVER_STORE/);
+
+  const intuit = await begin("quickbooks");
+  assert.equal(
+    intuit.searchParams.get("scope"),
+    "com.intuit.quickbooks.accounting",
+  );
+  assert.equal(
+    (
+      await finishConnection(
+        "quickbooks",
+        actor,
+        intuit.searchParams.get("state")!,
+        "qb-code",
+        "123",
+      )
+    ).connected,
+    true,
+  );
+  const report = (month: string) =>
+    importSource(brain, actor, "quickbooks", [], undefined, {
+      kind: "quickbooks-profit-loss",
+      month,
+    });
+  await assert.rejects(report("2099-12"), hasStatus(422));
+  assert.deepEqual(await report("2020-02"), { pending: 1, checked: 1 });
+  assert.equal((await report("2020-02")).pending, 0);
+  const finance = (await see()).records.find((row) =>
+    row.label.startsWith("Profit and loss"),
+  )!;
+  assert.match(
+    finance.value,
+    /sandbox · Accrual · USD\nIncome: 125.00\nNet income: -42.75/,
+  );
+  assert.doesNotMatch(JSON.stringify(finance), /Personal customer data/);
+  await approve({
+    recordId: finance.id,
+    revision: finance.revision,
+    findingId: finance.findings[0].id,
+  });
+  assert.ok(!(await see(viewer)).records.some((row) => row.id === finance.id));
   await transaction((db) => disconnectSource(db, brain, actor, "hubspot"));
   await assert.rejects(
     importSource(brain, actor, "hubspot", []),
@@ -427,7 +714,7 @@ async function run() {
   await connectHubSpot();
   assert.equal((await importSource(brain, actor, "hubspot", [])).pending, 2);
   console.log(
-    "PASS provider OAuth, refresh, owner review, scoped segments, multiple ICPs, stable updates, HubSpot links and disconnect.",
+    "PASS provider authorization, scoped segments, linked and reviewable deal outcomes and policies, private Stripe status aggregates and QuickBooks report totals, repeat imports and disconnect.",
   );
 }
 run()

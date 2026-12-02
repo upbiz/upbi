@@ -87,6 +87,7 @@ async function main() {
     command("tests/walkthrough.ts");
     command("tests/milestone.ts");
     command("tests/website.ts");
+    command("tests/source-connections.ts");
     await mkdir(".local", { recursive: true });
     const report = {
       runAt: new Date().toISOString(),

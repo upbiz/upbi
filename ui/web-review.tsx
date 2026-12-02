@@ -60,7 +60,7 @@ export function RecordReview({
       action,
       recordId: r.id,
       revision: r.revision,
-      grantIds: audience,
+      grantIds: r.visibility === "private" ? [] : audience,
       ...more,
     });
     return Boolean(result);
@@ -87,7 +87,15 @@ export function RecordReview({
           <p className="record-value">{r.value}</p>
         </section>
       )}
-      {owner && b.grants.length > 0 && (
+      {owner && r.visibility === "private" && (
+        <span
+          className="state-tag"
+          title="Private records stay inside this brain after approval."
+        >
+          <LockClosedIcon /> Private
+        </span>
+      )}
+      {owner && r.visibility !== "private" && b.grants.length > 0 && (
         <fieldset className="audience-choices">
           <legend>Apps after approval</legend>
           {b.grants

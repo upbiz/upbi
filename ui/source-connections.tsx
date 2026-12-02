@@ -4,13 +4,22 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeftIcon,
+  BarChartIcon,
   ChevronRightIcon,
   FileTextIcon,
   StackIcon,
 } from "@radix-ui/react-icons";
 import "./source-connections.css";
 
-type Provider = "drive" | "hubspot";
+import type { Provider } from "@/server/connections/providers";
+
+type ImportAction =
+  | "import"
+  | "import-segment"
+  | "import-deal-outcomes"
+  | "import-policies"
+  | "import-subscription-outcomes"
+  | "import-profit-loss";
 type Row = {
   provider: Provider;
   ready: boolean;
@@ -114,7 +123,14 @@ async function call<T>(
   brain: string,
   provider: Provider,
   action: string,
-  options?: { files?: string[]; query?: string; segmentId?: string },
+  options?: {
+    files?: string[];
+    query?: string;
+    segmentId?: string;
+    key?: string;
+    targets?: string[];
+    month?: string;
+  },
 ): Promise<T> {
   const response = await fetch("/api/source-connections/" + provider, {
     method: "POST",
@@ -141,16 +157,28 @@ const cards = {
     detail: "Bring in companies, deals, and their associations.",
     icon: StackIcon,
   },
+  stripe: {
+    title: "Stripe",
+    detail: "Subscription statuses grouped by recurring price.",
+    icon: BarChartIcon,
+  },
+  quickbooks: {
+    title: "QuickBooks Online",
+    detail: "Monthly profit and loss totals from an authorized company.",
+    icon: BarChartIcon,
+  },
 };
 export function SourceConnections({
   brain,
   initial,
   pending,
+  targets,
   returned,
 }: {
   brain: string;
   initial: Row[];
   pending: { id: string; label: string }[];
+  targets: { id: string; label: string; kind: "Offering" | "Location" }[];
   returned?: string;
 }) {
   const router = useRouter();
@@ -169,6 +197,12 @@ export function SourceConnections({
   const [segmentOptions, setSegmentOptions] = useState<HubSpotSegments>();
   const [segmentId, setSegmentId] = useState("");
   const [segmentPermission, setSegmentPermission] = useState(false);
+  const [stripeForm, setStripeForm] = useState(false);
+  const [policiesOpen, setPoliciesOpen] = useState(false);
+  const [offering, setOffering] = useState("");
+  const [location, setLocation] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
+  const [month, setMonth] = useState("");
   const workspace = "/workspace/" + encodeURIComponent(brain);
 
   async function searchSegments(query: string) {
@@ -202,18 +236,17 @@ export function SourceConnections({
 
   async function take(
     provider: Provider,
-    action:
-      | "connect"
-      | "connect-segments"
-      | "import"
-      | "import-segment"
-      | "disconnect",
+    action: "connect" | "connect-segments" | ImportAction | "disconnect",
   ) {
     setBusy(provider);
     setStatus("");
     setError("");
     try {
       if (action === "connect" || action === "connect-segments") {
+        if (provider === "stripe") {
+          setStripeForm((previous) => !previous);
+          return;
+        }
         const { url } = await call<{ url: string }>(brain, provider, action);
         window.location.assign(url);
         return;
@@ -273,7 +306,13 @@ export function SourceConnections({
         brain,
         provider,
         action,
-        action === "import-segment" ? { segmentId } : { files },
+        action === "import-segment"
+          ? { segmentId }
+          : action === "import-policies"
+            ? { files, targets: [offering, location].filter(Boolean) }
+            : action === "import-profit-loss"
+              ? { month }
+              : { files },
       );
       router.refresh();
       setRows((old) =>
@@ -297,6 +336,32 @@ export function SourceConnections({
         error instanceof Error
           ? error.message
           : "Could not update the source connection.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveStripe(form: HTMLFormElement) {
+    const key = String(new FormData(form).get("key") ?? "").trim();
+    form.reset();
+    setBusy("stripe");
+    setError("");
+    setStatus("");
+    try {
+      await call(brain, "stripe", "connect-stripe", { key });
+      setRows((old) =>
+        old.map((row) =>
+          row.provider === "stripe"
+            ? { ...row, linked: true, importedAt: null }
+            : row,
+        ),
+      );
+      setStripeForm(false);
+      setStatus("Stripe connected.");
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Could not connect Stripe.",
       );
     } finally {
       setBusy(null);
@@ -358,32 +423,6 @@ export function SourceConnections({
               <div className="source-actions">
                 {row.linked ? (
                   <>
-                    {row.provider === "hubspot" && (
-                      <button
-                        type="button"
-                        className="set-button"
-                        disabled={busy !== null || !row.ready}
-                        aria-expanded={segmentsOpen}
-                        onClick={() => {
-                          if (segmentsOpen) setSegmentsOpen(false);
-                          else void searchSegments(segmentQuery);
-                        }}
-                      >
-                        Choose company segment
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="set-button"
-                      disabled={busy !== null || !row.ready}
-                      onClick={() => void take(row.provider, "import")}
-                    >
-                      {busy === row.provider
-                        ? "Working…"
-                        : row.provider === "drive"
-                          ? "Choose files"
-                          : "Import companies and deals"}
-                    </button>
                     <button
                       type="button"
                       className="set-button"
@@ -412,6 +451,208 @@ export function SourceConnections({
                   </button>
                 )}
               </div>
+              {row.linked && (
+                <section
+                  className="source-segments"
+                  aria-label={`${title} imports`}
+                >
+                  <h3>Imports</h3>
+                  <div className="source-segment-controls source-import-actions">
+                    {row.provider === "hubspot" && (
+                      <>
+                        <button
+                          type="button"
+                          className="set-button"
+                          disabled={busy !== null || !row.ready}
+                          aria-expanded={segmentsOpen}
+                          onClick={() => {
+                            if (segmentsOpen) setSegmentsOpen(false);
+                            else void searchSegments(segmentQuery);
+                          }}
+                        >
+                          Company segment to ICP
+                        </button>
+                        <button
+                          type="button"
+                          className="set-button"
+                          disabled={busy !== null || !row.ready}
+                          onClick={() =>
+                            void take("hubspot", "import-deal-outcomes")
+                          }
+                        >
+                          Deal outcomes
+                        </button>
+                        <button
+                          type="button"
+                          className="set-button"
+                          disabled={busy !== null || !row.ready}
+                          onClick={() => void take("hubspot", "import")}
+                        >
+                          Companies and deals
+                        </button>
+                      </>
+                    )}
+                    {row.provider === "drive" && (
+                      <>
+                        <button
+                          type="button"
+                          className="set-button"
+                          disabled={busy !== null || !row.ready}
+                          aria-expanded={policiesOpen}
+                          onClick={() => setPoliciesOpen((open) => !open)}
+                        >
+                          Policies and SOPs
+                        </button>
+                        <button
+                          type="button"
+                          className="set-button"
+                          disabled={busy !== null || !row.ready}
+                          onClick={() => void take("drive", "import")}
+                        >
+                          Files
+                        </button>
+                      </>
+                    )}
+                    {row.provider === "stripe" && (
+                      <button
+                        type="button"
+                        className="set-button"
+                        disabled={busy !== null || !row.ready}
+                        onClick={() =>
+                          void take("stripe", "import-subscription-outcomes")
+                        }
+                      >
+                        Subscription outcomes
+                      </button>
+                    )}
+                    {row.provider === "quickbooks" && (
+                      <button
+                        type="button"
+                        className="set-button"
+                        disabled={busy !== null || !row.ready}
+                        aria-expanded={reportOpen}
+                        onClick={() => setReportOpen((open) => !open)}
+                      >
+                        Monthly profit and loss
+                      </button>
+                    )}
+                  </div>
+                  {busy === row.provider && (
+                    <small role="status">Working…</small>
+                  )}
+                </section>
+              )}
+              {row.provider === "stripe" && stripeForm && (
+                <form
+                  className="source-segments"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void saveStripe(event.currentTarget);
+                  }}
+                >
+                  <label>
+                    Stripe restricted key{" "}
+                    <input
+                      name="key"
+                      type="password"
+                      required
+                      autoComplete="off"
+                      maxLength={210}
+                    />
+                  </label>
+                  <small>
+                    Create a restricted key with Read access to Subscriptions in
+                    your{" "}
+                    <a
+                      href="https://dashboard.stripe.com/apikeys"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Stripe Dashboard
+                    </a>
+                    .
+                  </small>
+                  <button className="set-button" disabled={busy !== null}>
+                    Save connection
+                  </button>
+                </form>
+              )}
+              {row.provider === "quickbooks" && row.linked && reportOpen && (
+                <form
+                  className="source-segments"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void take("quickbooks", "import-profit-loss");
+                  }}
+                >
+                  <label>
+                    Completed month{" "}
+                    <input
+                      type="month"
+                      required
+                      value={month}
+                      onChange={(event) => setMonth(event.target.value)}
+                    />
+                  </label>
+                  <button
+                    className="set-button"
+                    disabled={!month || busy !== null}
+                  >
+                    Import report
+                  </button>
+                </form>
+              )}
+              {row.provider === "drive" && row.linked && policiesOpen && (
+                <section
+                  className="source-segments"
+                  aria-label="Policy and SOP targets"
+                >
+                  {targets.some((target) => target.kind === "Offering") && (
+                    <label>
+                      Offering{" "}
+                      <select
+                        value={offering}
+                        onChange={(event) => setOffering(event.target.value)}
+                      >
+                        <option value="">None selected</option>
+                        {targets
+                          .filter((target) => target.kind === "Offering")
+                          .map((target) => (
+                            <option key={target.id} value={target.id}>
+                              {target.label}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+                  {targets.some((target) => target.kind === "Location") && (
+                    <label>
+                      Location{" "}
+                      <select
+                        value={location}
+                        onChange={(event) => setLocation(event.target.value)}
+                      >
+                        <option value="">None selected</option>
+                        {targets
+                          .filter((target) => target.kind === "Location")
+                          .map((target) => (
+                            <option key={target.id} value={target.id}>
+                              {target.label}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    className="set-button"
+                    disabled={busy !== null}
+                    onClick={() => void take("drive", "import-policies")}
+                  >
+                    Choose policy or SOP files
+                  </button>
+                </section>
+              )}
               {row.provider === "hubspot" && row.linked && segmentsOpen && (
                 <section
                   className="source-segments"

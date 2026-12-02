@@ -83,3 +83,24 @@
   gap: 8px;
   align-items: center;
 }
+.source-import-actions {
+  flex-wrap: wrap;
+}
+.source-segments h3 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.source-segments label {
+  display: grid;
+  gap: 6px;
+  max-width: 28rem;
+}
+.source-segments input[type="password"],
+.source-segments input[type="month"],
+.source-segments select {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: inherit;
+}

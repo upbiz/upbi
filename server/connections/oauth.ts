@@ -16,6 +16,7 @@ import {
   type Credentials,
   type Provider,
 } from "./providers";
+import { verifyQuickBooksAccount, verifyStripeKey } from "./finance";
 
 export const sourcesPath = (brain: string) =>
   "/workspace/" + encodeURIComponent(brain) + "/sources";
@@ -91,7 +92,12 @@ export async function sourceSettings(db: Db, brain: string, actor: string) {
     const row = rows.find((connection) => connection.provider === provider);
     return {
       provider,
-      ready: Boolean(siteOrigin() && connectorConfig(provider)),
+      ready: Boolean(
+        siteOrigin() &&
+        (provider === "stripe"
+          ? (process.env.BETTER_AUTH_SECRET?.length ?? 0) >= 32
+          : connectorConfig(provider)),
+      ),
       linked: Boolean(row),
       importedAt: row?.imported_at?.toISOString() ?? null,
     };
@@ -146,6 +152,7 @@ export async function finishConnection(
   actor: string,
   state: string,
   code: string | null,
+  realmId?: string | null,
 ) {
   const origin = siteOrigin();
   if (!origin || !/^[\w-]{43}$/.test(state) || (code?.length ?? 0) > 4000)
@@ -179,18 +186,42 @@ export async function finishConnection(
         redirect_uri: callback(origin, provider),
         ...(row.verifier ? { code_verifier: row.verifier } : {}),
       });
+      if (provider === "quickbooks")
+        tokens = await verifyQuickBooksAccount(tokens, realmId ?? "");
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
       return { brain: row.brain, connected: false };
     }
-    await db.query(
-      `INSERT INTO source_connections(brain,provider,generation,credential) VALUES($1,$2,$3,$4)
-      ON CONFLICT(brain,provider) DO UPDATE SET generation=excluded.generation,credential=excluded.credential,
-      linked_at=now(),imported_at=NULL`,
-      [row.brain, provider, id(), seal(row.brain, provider, tokens)],
-    );
+    await saveConnection(db, row.brain, provider, tokens);
     return { brain: row.brain, connected: true };
   });
+}
+
+async function saveConnection(
+  db: Db,
+  brain: string,
+  provider: Provider,
+  tokens: Credentials,
+) {
+  await db.query(
+    `INSERT INTO source_connections(brain,provider,generation,credential) VALUES($1,$2,$3,$4)
+    ON CONFLICT(brain,provider) DO UPDATE SET generation=excluded.generation,credential=excluded.credential,
+    linked_at=now(),imported_at=NULL`,
+    [brain, provider, id(), seal(brain, provider, tokens)],
+  );
+}
+
+export async function connectStripe(
+  db: Db,
+  brain: string,
+  actor: string,
+  key: string,
+) {
+  await lockBrain(db, brain);
+  await requireOwner(db, brain, actor);
+  if (!siteOrigin()) throw setup();
+  encryptionKey();
+  await saveConnection(db, brain, "stripe", await verifyStripeKey(key));
 }
 
 export async function connectionToken(
@@ -213,7 +244,7 @@ export async function connectionToken(
       "source_disconnected",
       "Connect this source before importing.",
     );
-  if (!connectorConfig(provider)) throw setup();
+  if (provider !== "stripe" && !connectorConfig(provider)) throw setup();
   let tokens = unseal(brain, provider, row.credential);
   if (tokens.expires <= Date.now() + 60_000) {
     tokens = await exchange(
