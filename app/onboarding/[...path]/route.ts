@@ -27,6 +27,7 @@ import {
   giveAccess,
 } from "@/server/website/review";
 import { revoke } from "@/server/permissions";
+import { changeWebsiteSchedule } from "@/server/website/schedules";
 import { demoTransport } from "@/server/demo-transport";
 import { support, SupportError } from "@/clients/support";
 export const dynamic = "force-dynamic";
@@ -139,7 +140,22 @@ async function handle(req: NextRequest, ctx: Route) {
       await lockBrain(db, id);
       await membership(db, id, actor);
       let proof, issued;
-      if (action === "rescan") await rescan(db, id, actor, input.website);
+      if (action === "rescan") {
+        if (
+          input.scope !== undefined &&
+          input.scope !== "site" &&
+          input.scope !== "page"
+        )
+          throw bad();
+        const run = await rescan(db, id, actor, input.website, input.scope);
+        if (!run)
+          throw new HttpError(
+            409,
+            "scan_running",
+            "A website scan is already running.",
+          );
+      } else if (action === "website-schedules")
+        await changeWebsiteSchedule(db, id, actor, input);
       else if (action === "claim") proof = await challenge(db, id, actor);
       else if (action === "review") await reviewFinding(db, id, actor, input);
       else if (action === "grant")

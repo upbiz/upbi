@@ -8,6 +8,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   Component1Icon,
+  Link2Icon,
   Cross2Icon,
   DesktopIcon,
   FileTextIcon,
@@ -28,6 +29,7 @@ export type Panel =
 const navigation = [
   { id: "graph", label: "Graph", icon: Share2Icon },
   { id: "index", label: "Index", icon: LayersIcon },
+  { id: "source", label: "Sources", icon: Link2Icon },
   { id: "people", label: "Contributors", icon: PersonIcon },
   { id: "questions", label: "Questions", icon: QuestionMarkCircledIcon },
   { id: "apps", label: "Apps", icon: Component1Icon },
@@ -68,6 +70,7 @@ export function Studio({
   role,
   panel,
   onPanel,
+  onSources,
   onFind,
   onNew,
   onCompany,
@@ -83,6 +86,7 @@ export function Studio({
   role: string;
   panel: Panel;
   onPanel: (p: Panel) => void;
+  onSources?: () => void;
   onFind: () => void;
   onNew: () => void;
   onCompany?: (id: string) => void;
@@ -230,21 +234,23 @@ export function Studio({
       </header>
       <div className="studio-body">
         <nav className="studio-nav" aria-label="Workspace navigation">
-          {navigation.map(({ id, icon: Icon, label }, i) => (
-            <button
-              key={id}
-              className={"nav-item" + (i === 2 ? " nav-break" : "")}
-              data-tip={label}
-              aria-label={label}
-              aria-pressed={
-                panel === id || (id === "graph" && panel === "record")
-              }
-              onClick={() => onPanel(id)}
-            >
-              <Icon />
-              <span>{label}</span>
-            </button>
-          ))}
+          {navigation
+            .filter(({ id }) => id !== "source" || onSources)
+            .map(({ id, icon: Icon, label }) => (
+              <button
+                key={id}
+                className={"nav-item" + (id === "people" ? " nav-break" : "")}
+                data-tip={label}
+                aria-label={label}
+                aria-pressed={
+                  panel === id || (id === "graph" && panel === "record")
+                }
+                onClick={id === "source" ? onSources : () => onPanel(id)}
+              >
+                <Icon />
+                <span>{label}</span>
+              </button>
+            ))}
           <div className="rail-end">
             <button
               className="nav-item new-brain"

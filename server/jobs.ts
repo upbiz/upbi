@@ -1,7 +1,9 @@
 import { transaction } from "./db";
 import { scanNext } from "./website/store";
+import { queueScheduledWebsiteScans } from "./website/schedules";
 import { deliverRevocations, synchronize } from "./sync";
 export async function runJobs() {
+  const scans = await queueScheduledWebsiteScans();
   const revocations = await deliverRevocations();
   const jobs = (
     await transaction(
@@ -39,5 +41,5 @@ export async function runJobs() {
       );
     }
   }
-  return { pages, links: links.length, revocations };
+  return { pages, links: links.length, revocations, scans };
 }

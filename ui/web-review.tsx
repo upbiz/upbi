@@ -38,6 +38,9 @@ export function RecordReview({
 }) {
   const owner = b.role === "owner",
     approved = r.approved;
+  const hasConflict =
+    approved &&
+    r.findings.some((f) => f.status === "pending" && f.value !== r.value);
   const [editing, setEditing] = useState(false),
     [value, setValue] = useState(""),
     [source, setSource] = useState(""),
@@ -86,6 +89,11 @@ export function RecordReview({
           <h3>{approved ? "Confirmed value" : "Suggested value"}</h3>
           <p className="record-value">{r.value}</p>
         </section>
+      )}
+      {hasConflict && (
+        <span className="state-tag">
+          <span className="amber-dot" /> Conflicting evidence
+        </span>
       )}
       {owner && r.visibility === "private" && (
         <span
@@ -240,7 +248,11 @@ export function RecordReview({
                 </small>
               </div>
               <small>
-                {f.url ? "Website" : f.author + " · Private evidence"}
+                {f.author === "Website"
+                  ? "Website"
+                  : f.author + " · Private evidence"}
+                {" · "}
+                <time dateTime={f.at}>{f.at.slice(0, 10)}</time>
               </small>
               <p>{f.value}</p>
               <details>
@@ -390,17 +402,17 @@ export function SourcePanel({
   select,
 }: {
   brain: WebsiteBrain;
-  page?: WebPage;
+  page: WebPage;
   act: Action;
   busy: boolean;
   select: (id: string) => void;
 }) {
-  const [url, setUrl] = useState(b.url ?? "");
+  const [url, setUrl] = useState(page.url);
   return (
     <>
       <div className="drawer-kicker">Source</div>
-      <h2>{page ? page.title : "Connect a source"}</h2>
-      {page && (
+      <h2>{page.title}</h2>
+      {
         <>
           <a
             className="source-url"
@@ -436,17 +448,17 @@ export function SourcePanel({
               ))}
           </section>
         </>
-      )}
+      }
       {canRunWebsiteScan(b.role) && (
         <form
           className="studio-form sheet-section"
           onSubmit={async (e) => {
             e.preventDefault();
-            await act("rescan", { website: url });
+            await act("rescan", { scope: "page", website: url });
           }}
         >
           <label>
-            {page ? "Scan a page" : "Website or page URL"}
+            Page URL
             <input
               required
               value={url}
@@ -462,7 +474,7 @@ export function SourcePanel({
             }
           >
             <GlobeIcon />
-            {page ? "Scan again" : "Connect website"}
+            Scan a page
           </button>
         </form>
       )}

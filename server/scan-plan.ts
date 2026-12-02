@@ -37,6 +37,16 @@ export async function queueLinks(
   root: string,
   links: { url: string; label: string; kind?: "page" | "sitemap" }[],
 ) {
+  if (
+    !links.length ||
+    !(
+      await db.query(
+        "SELECT 1 FROM website_brains WHERE brain=$1 AND run_id=$2 AND scan_scope='site'",
+        [brain, run],
+      )
+    ).rowCount
+  )
+    return;
   const home = siteKey(new URL(root)),
     approved = new Set(
       (

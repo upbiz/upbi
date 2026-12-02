@@ -1,6 +1,7 @@
 import { bad, digest, HttpError, id, unavailable } from "../common";
 import { lockBrain, transaction, type Db } from "../db";
 import { requireOwner } from "../site-access";
+import { nextScheduledRun as nextImportRun } from "../schedule-time";
 import { prepareSourceImport, requirePolicyTargets } from "./import";
 import { sourceDeadline, type Provider } from "./providers";
 import type {
@@ -9,16 +10,7 @@ import type {
   ScheduleSelection,
 } from "./schedule-config";
 
-export function nextImportRun(cadence: Cadence, from: Date) {
-  const next = new Date(from);
-  next.setUTCHours(6, 0, 0, 0);
-  if (next <= from) next.setUTCDate(next.getUTCDate() + 1);
-  if (cadence === "weekly")
-    next.setUTCDate(next.getUTCDate() + ((8 - next.getUTCDay()) % 7));
-  if (cadence === "monthly" && next.getUTCDate() !== 1)
-    next.setUTCMonth(next.getUTCMonth() + 1, 1);
-  return next;
-}
+export { nextImportRun };
 
 export function previousReportMonth(at: Date) {
   return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() - 1, 1))

@@ -1,3 +1,17 @@
+import type { Cadence } from "../schedule-time";
+
+export type ScanScope = "site" | "page";
+export type WebsiteSchedule = {
+  id: string;
+  scope: ScanScope;
+  url: string;
+  cadence: Cadence;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  lastStatus: "running" | "completed" | "partial" | "failed" | null;
+  lastError: string | null;
+};
+
 export type Finding = {
   id: string;
   value: string;
@@ -47,6 +61,8 @@ export type WebsiteBrain = {
   claimed: boolean;
   run: string;
   scanMode: "assistant" | "shared" | "upbi";
+  scanUsesCredits?: boolean;
+  scanSchedules?: WebsiteSchedule[];
   pages: WebPage[];
   records: WebRecord[];
   sourceRelationships?: { from: string; to: string; label: string }[];

@@ -113,6 +113,15 @@ export async function change(db: Db, brain: string, actor: string, body: any) {
       brain,
       body.mode,
     ]);
+    if (body.mode !== "upbi") {
+      await db.query(
+        `UPDATE website_scan_schedules SET next_run_at=NULL,
+          last_error=CASE WHEN last_status='running' THEN 'UPBI crawl and extraction was turned off.' ELSE last_error END,
+          last_status=CASE WHEN last_status='running' THEN 'failed' ELSE last_status END
+          WHERE brain=$1`,
+        [brain],
+      );
+    }
     await db.query(
       "UPDATE website_pages SET status='queued',lease=NULL,lease_until=NULL WHERE brain=$1 AND status='reading'",
       [brain],
@@ -144,6 +153,10 @@ export async function change(db: Db, brain: string, actor: string, body: any) {
         "Finish the current site before adding a domain.",
       );
     const run = await extendScan(db, brain, w.run_id, id(), actor);
+    await db.query(
+      "UPDATE website_brains SET scan_scope='site' WHERE brain=$1",
+      [brain],
+    );
     await db.query(
       "INSERT INTO scan_hosts(brain,host,approved) VALUES($1,$2,true) ON CONFLICT(brain,host) DO UPDATE SET approved=true",
       [brain, host],

@@ -19,13 +19,16 @@ export async function GET(req: Request) {
       throw invalid();
     const end = Date.now() + 25000;
     const imports = await runScheduledImports();
+    const scans = { started: 0, failed: 0 };
     let reads = 0;
     do {
       const result = await runJobs();
       reads += result.pages;
+      scans.started += result.scans.started;
+      scans.failed += result.scans.failed;
       if (!result.pages) break;
     } while (Date.now() < end);
-    return json({ processed: reads, imports });
+    return json({ processed: reads, imports, scans });
   } catch (e) {
     return problem(e);
   }

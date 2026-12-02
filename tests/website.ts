@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { pool, transaction } from "../server/db";
 import { hash, profileId } from "../server/common";
 import { scanNext } from "../server/website/store";
+import { queueScheduledWebsiteScans } from "../server/website/schedules";
 import { verifyOwner } from "../server/website/review";
 import { extractPage } from "../server/website/extract";
 import { webUrl, publicAddress } from "../server/website/fetch";
@@ -294,6 +295,122 @@ async function run() {
   );
   assert.equal((await client.companyAnswer()).answer, kept.value);
   assert.ok(!JSON.stringify(await state(c)).includes(kept.value));
+  await scanNext(brain, actor, fixture);
+
+  const pageUrl = url + "contact";
+  const schedulePath = root + "/website-schedules";
+  const save = {
+    action: "save",
+    scope: "page",
+    url: pageUrl,
+    cadence: "weekly",
+  };
+  await b.call(schedulePath, save, 403);
+  await a.call(
+    schedulePath,
+    { ...save, url: "https://other.example.org/" },
+    400,
+  );
+  await a.call(root + "/rescan", { scope: "page", website: pageUrl });
+  const justOnePage: typeof fixture = async (raw, home) => {
+    assert.equal(raw, pageUrl);
+    return {
+      ...(await fixture(raw, home)),
+      links: [{ url: url + "another-page", label: "Linked page" }],
+    };
+  };
+  await scanNext(brain, actor, justOnePage);
+  assert.deepEqual(
+    (await state()).pages.map((page) => [page.url, page.status]),
+    [[pageUrl, "read"]],
+  );
+
+  await a.call(schedulePath, save);
+  await a.call(schedulePath, { ...save, cadence: "daily" });
+  await a.call(schedulePath, {
+    action: "save",
+    scope: "site",
+    cadence: "monthly",
+  });
+  const configured = (await state()).scanSchedules!;
+  assert.equal(configured.length, 2);
+  const pageSchedule = configured.find((entry) => entry.scope === "page")!;
+  assert.equal(pageSchedule.cadence, "daily");
+  assert.ok(pageSchedule.nextRunAt);
+  assert.equal((await state(b)).scanSchedules, undefined);
+  await a.call(schedulePath, { action: "pause", id: pageSchedule.id });
+  assert.equal(
+    (await state()).scanSchedules!.find(
+      (entry) => entry.id === pageSchedule.id,
+    )!.nextRunAt,
+    null,
+  );
+  await a.call(schedulePath, { action: "resume", id: pageSchedule.id });
+  await transaction((db) =>
+    db.query(
+      "UPDATE website_scan_schedules SET next_run_at=now()-interval '1 second' WHERE brain=$1 AND id=$2",
+      [brain, pageSchedule.id],
+    ),
+  );
+  const due = await Promise.all([
+    queueScheduledWebsiteScans(),
+    queueScheduledWebsiteScans(),
+  ]);
+  assert.equal(
+    due.reduce((total, result) => total + result.started, 0),
+    1,
+  );
+  assert.equal(
+    (await state()).scanSchedules!.find(
+      (entry) => entry.id === pageSchedule.id,
+    )!.lastStatus,
+    "running",
+  );
+  await scanNext(brain, actor, async (raw, home) => {
+    const page = await justOnePage(raw, home);
+    return {
+      ...page,
+      candidates: [
+        {
+          key: "contact",
+          kind: "Fact",
+          label: "Customer contact",
+          value: "Call the new public service line.",
+          excerpt: "Call the new public service line.",
+        },
+      ],
+    };
+  });
+  done = await state();
+  assert.deepEqual(
+    done.pages.map((page) => [page.url, page.status]),
+    [[pageUrl, "read"]],
+  );
+  assert.equal(
+    done.scanSchedules!.find((entry) => entry.id === pageSchedule.id)!
+      .lastStatus,
+    "completed",
+  );
+  const conflict = done.records.find((record) => record.id === q)!;
+  assert.equal(conflict.value, kept.value);
+  assert.equal(conflict.revision, kept.revision);
+  assert.ok(
+    conflict.findings.some(
+      (finding) =>
+        finding.status === "pending" &&
+        finding.value === "Call the new public service line." &&
+        finding.url === pageUrl &&
+        finding.author === "Website",
+    ),
+  );
+  assert.equal((await client.companyAnswer()).answer, kept.value);
+  for (const entry of configured)
+    await a.call(schedulePath, { action: "remove", id: entry.id });
+  assert.deepEqual((await state()).scanSchedules, []);
+  console.log(
+    "PASS Exact-page scanning, owner-only schedules, concurrent scheduler, and scheduled source conflict (live HTTP and PostgreSQL, HTML fixture)",
+  );
+
   await a.call(root + "/revoke", { grantId: grant.id });
   await a.call(root + "/answer", undefined, 401);
   await assert.rejects(client.companyAnswer(), /401/);

@@ -760,6 +760,14 @@
 .finding:last-child {
   border: 0;
 }
+.website-schedule > small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.website-schedule > b {
+  overflow-wrap: anywhere;
+}
 .finding p,
 .question-line,
 .record-value {

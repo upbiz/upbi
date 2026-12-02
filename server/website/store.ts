@@ -25,13 +25,20 @@ import {
 } from "../billing/credits";
 import type { ExtractionResult } from "../model-providers";
 import { queueLinks } from "../scan-plan";
-import type { WebsiteBrain, WebRecord, WebPage, Finding } from "./types";
+import type {
+  WebsiteBrain,
+  WebRecord,
+  WebPage,
+  Finding,
+  ScanScope,
+  WebsiteSchedule,
+} from "./types";
 import { canRunWebsiteScan } from "./types";
 
 export async function membership(db: Db, brain: string, actor: string) {
   const r = (
     await db.query(
-      `SELECT b.id,b.name,b.issuer,w.site_key,w.start_url,w.run_id,w.gap_deferred,w.started_at,w.scan_mode,m.role
+      `SELECT b.id,b.name,b.issuer,w.site_key,w.start_url,w.run_id,w.gap_deferred,w.started_at,w.scan_mode,w.scan_scope,m.role
     FROM website_brains w JOIN brains b ON b.id=w.brain JOIN website_members m ON m.brain=w.brain
     WHERE w.brain=$1 AND m.actor=$2 AND NOT EXISTS(SELECT 1 FROM site_workspace_status st WHERE st.brain=w.brain AND st.suspended)`,
       [brain, actor],
@@ -336,6 +343,17 @@ export async function snapshot(
     claimed,
     run: m.run_id,
     scanMode: m.scan_mode,
+    scanUsesCredits: cloudBilling(),
+    ...(owner && {
+      scanSchedules: (
+        await db.query<WebsiteSchedule>(
+          `SELECT id,scope,url,cadence,next_run_at AS "nextRunAt",last_run_at AS "lastRunAt",
+            last_status AS "lastStatus",last_error AS "lastError"
+            FROM website_scan_schedules WHERE brain=$1 ORDER BY scope DESC,url`,
+          [brain],
+        )
+      ).rows,
+    }),
     deferred: owner && m.gap_deferred,
     pages,
     records,
@@ -345,36 +363,47 @@ export async function snapshot(
     grants,
   };
 }
+export function websiteScanTarget(
+  member: { start_url: string | null; role: string },
+  input?: unknown,
+) {
+  const saved = member.start_url ? webUrl(member.start_url) : null;
+  if (input !== undefined && typeof input !== "string") throw bad();
+  const url = input ? webUrl(input) : saved;
+  if (!url)
+    throw new HttpError(400, "missing_website", "Enter a website URL first.");
+  if (!saved) ownerOnly(member);
+  if (saved && siteKey(saved) !== siteKey(url))
+    throw new HttpError(
+      400,
+      "different_site",
+      "Choose a page from the same business website.",
+    );
+  return url;
+}
+
 export async function rescan(
   db: Db,
   brain: string,
   actor: string,
   input?: unknown,
+  scope: ScanScope = "site",
+  retryFailed = true,
 ) {
   await lockBrain(db, brain);
   const m = await membership(db, brain, actor);
   if (!canRunWebsiteScan(m.role)) throw forbidden();
-  let url = m.start_url ? webUrl(m.start_url) : null;
-  if (input) {
-    const next = webUrl(input);
-    if (url && siteKey(url) !== siteKey(next))
-      throw new HttpError(
-        400,
-        "different_site",
-        "Choose a page from the same business website.",
-      );
-    if (!url) ownerOnly(m);
-    url = next;
-  }
-  if (!url) throw bad();
+  if (scope === "page" && !input) throw bad();
+  const url = websiteScanTarget(m, input);
   const busy = await db.query(
-    "SELECT 1 FROM website_pages WHERE brain=$1 AND run_id=$2 AND status IN ('queued','reading') LIMIT 1",
-    [brain, m.run_id],
+    `SELECT 1 FROM website_pages WHERE brain=$1 AND run_id=$2
+      AND (status IN ('queued','reading') OR ($3='upbi' AND status='read' AND NOT extracted)) LIMIT 1`,
+    [brain, m.run_id, m.scan_mode],
   );
-  if (busy.rowCount) return;
+  if (busy.rowCount) return null;
   const run = id();
   await adoptExistingScan(db, brain, m.run_id);
-  if (cloudBilling()) {
+  if (cloudBilling() && retryFailed && scope === m.scan_scope) {
     const retry = await db.query(
       `UPDATE website_pages p SET status='queued',lease=NULL,lease_until=NULL,error=NULL
        WHERE p.brain=$1 AND p.run_id=$2 AND p.url=$3 AND p.status='failed'
@@ -382,7 +411,7 @@ export async function rescan(
        AND NOT EXISTS(SELECT 1 FROM website_pages ok WHERE ok.brain=p.brain AND ok.run_id=p.run_id AND ok.status='read')`,
       [brain, m.run_id, url.href, m.role === "owner"],
     );
-    if (retry.rowCount) return;
+    if (retry.rowCount) return m.run_id as string;
   }
   if (
     m.role !== "owner" &&
@@ -392,10 +421,11 @@ export async function rescan(
     throw new HttpError(429, "try_later", "Try another scan in a moment.");
   await authorizeScan(db, brain, run, actor, m.role === "owner");
   await db.query(
-    "UPDATE website_brains SET run_id=$2,model_calls=0,started_at=now(),start_url=coalesce(start_url,$3) WHERE brain=$1",
-    [brain, run, url.href],
+    "UPDATE website_brains SET run_id=$2,model_calls=0,started_at=now(),start_url=coalesce(start_url,$3),scan_scope=$4 WHERE brain=$1",
+    [brain, run, scope === "page" ? new URL("/", url).href : url.href, scope],
   );
   await queuePage(db, brain, run, url.href, url.hostname, 0, null);
+  return run;
 }
 export async function observe(
   db: Db,
@@ -521,24 +551,33 @@ export async function scanNext(
         "UPDATE website_pages SET status='failed',error=$3,lease=NULL,lease_until=NULL WHERE brain=$1 AND id=$2",
         [brain, lease.page, reason],
       );
-      return;
-    }
-    if (lease.saved && lease.source) {
+    } else if (lease.saved && lease.source) {
       for (const c of page.candidates)
         await observe(db, brain, lease.page, lease.source, c);
       await db.query(
         "UPDATE website_pages SET extracted=true,observed_by=\x27UPBI\x27,lease=NULL,lease_until=NULL,parsed_public=NULL WHERE brain=$1 AND id=$2",
         [brain, lease.page],
       );
-      return;
+    } else {
+      await persistPage(
+        db,
+        brain,
+        lease,
+        page,
+        "UPBI",
+        lease.mode === "upbi" || lease.kind === "sitemap",
+      );
     }
-    await persistPage(
-      db,
-      brain,
-      lease,
-      page,
-      "UPBI",
-      lease.mode === "upbi" || lease.kind === "sitemap",
+    await db.query(
+      `UPDATE website_scan_schedules SET last_status=CASE
+        WHEN EXISTS (SELECT 1 FROM website_pages WHERE brain=$1 AND run_id=$2 AND status='failed')
+          THEN CASE WHEN EXISTS (SELECT 1 FROM website_pages WHERE brain=$1 AND run_id=$2 AND status='read')
+            THEN 'partial' ELSE 'failed' END
+        ELSE 'completed' END
+        WHERE brain=$1 AND last_run_id=$2 AND last_status='running'
+          AND NOT EXISTS (SELECT 1 FROM website_pages WHERE brain=$1 AND run_id=$2 AND
+            (status IN ('queued','reading') OR (status='read' AND NOT extracted)))`,
+      [brain, lease.run],
     );
   });
 }

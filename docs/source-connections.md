@@ -2,6 +2,14 @@
 
 A **source connection** authorizes a provider account for a brain. An **import** chooses which provider data to read and which knowledge to propose. Owners run imports from the source settings and review their findings in UPBI.
 
+## Website scans
+
+Open **Sources** from a company graph. Use **Scan site** to start at the saved website and follow in-scope links, or **Scan a page** to read one URL on that site. The **Connections** link opens the app import settings.
+
+On the same panel, **Schedule** lets the owner set a daily, weekly, or monthly scan for the site or a specific page. It uses UPBI crawl and extraction and the same worker, UTC cadence, and scan credits as manual scans. Each target has its own schedule with the next run and last result. Switching to assistant or shared scan mode pauses these schedules.
+
+**Website findings** lists records awaiting review and marks conflicts with confirmed values. Open a finding to see the confirmed value, the new suggestion, and its source excerpt. Approve the change to update the confirmed value, or keep the current value.
+
 ## Scheduled imports
 
 Open **Connections**, expand the connected app’s **Imports**, and choose an import. The dialog contains the selection, **Run now**, and the schedule controls. Schedules belong to the import and its selection. For example, schedule HubSpot deal outcomes daily and two HubSpot segments on separate cadences. QuickBooks reads the previous completed UTC calendar month. Scheduling the same selection again updates its frequency. Each Drive file can appear in one schedule per import type. Scheduled imports use the same source permissions and owner review queue as manual imports.

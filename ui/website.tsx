@@ -38,6 +38,7 @@ import {
   exampleNodes,
 } from "./site-model";
 import { KnowledgeTree } from "./knowledge-tree";
+import { WebsiteSources } from "./website-sources";
 import {
   AppPanel,
   Contributors,
@@ -170,6 +171,11 @@ export function WebsiteView({
     })();
     return () => ctl.abort();
   }, [id, run, scanning, retry, refresh, observeScan]);
+  useEffect(() => {
+    if (panel !== "source" || !id || scanning || busy) return;
+    const timer = setInterval(() => void refresh(id), 12000);
+    return () => clearInterval(timer);
+  }, [panel, id, scanning, busy, refresh]);
   const act = async (route: string, body?: Record<string, unknown>) => {
     if (!id) return null;
     mutation.current++;
@@ -306,11 +312,21 @@ export function WebsiteView({
               busy={busy}
             />
           )}
-          {(panel === "source" || (panel === "record" && page)) && (
-            <SourcePanel
-              key={page?.id ?? "new"}
+          {panel === "source" && (
+            <WebsiteSources
+              key={b.id}
               brain={b}
-              page={panel === "record" ? page : undefined}
+              scanning={scanning}
+              busy={busy}
+              act={act}
+              select={select}
+            />
+          )}
+          {panel === "record" && page && (
+            <SourcePanel
+              key={page.id}
+              brain={b}
+              page={page}
               act={act}
               busy={busy}
               select={select}
@@ -363,6 +379,7 @@ export function WebsiteView({
       role={b ? websiteRoleLabel[b.role] : "Guest"}
       panel={panel}
       onPanel={navigate}
+      onSources={b ? () => navigate("source") : undefined}
       onFind={find}
       onNew={() => setCreating(true)}
       appearance={appearance}
@@ -415,9 +432,6 @@ export function WebsiteView({
               </button>
             )}
             <a href={"/workspace/" + b.id}>Workspace settings</a>
-            {b.role === "owner" && (
-              <a href={"/workspace/" + b.id + "/sources"}>Connect a source</a>
-            )}
             {assistantMode && scanning && b.role === "owner" && (
               <a href={"/workspace/" + b.id + "#scan"}>
                 Continue with an assistant
