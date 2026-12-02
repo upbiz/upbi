@@ -8,7 +8,7 @@ import {
 } from "./providers";
 
 const stripePrice = z.object({
-  id: z.string().regex(/^price_[A-Za-z0-9]+$/),
+  id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
   nickname: z.string().nullable().optional(),
   recurring: z
     .object({
@@ -199,21 +199,21 @@ const reportSchema = z.object({
       .array(z.object({ Name: z.string(), Value: z.string() }))
       .optional(),
   }),
-  Columns: z.object({
-    Column: z.array(z.object({ ColType: z.string() })).length(2),
-  }),
-  Rows: z.object({
-    Row: z
-      .array(
-        z.object({
-          group: z.string().optional(),
-          Summary: z
-            .object({ ColData: z.array(z.object({ value: z.string() })) })
-            .optional(),
-        }),
-      )
-      .optional(),
-  }),
+  Columns: z.object({ Column: z.array(z.object({ ColType: z.string() })) }),
+  Rows: z
+    .object({
+      Row: z
+        .array(
+          z.object({
+            group: z.string().optional(),
+            Summary: z
+              .object({ ColData: z.array(z.object({ value: z.string() })) })
+              .optional(),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
 });
 const totals = {
   Income: "Income",
@@ -264,8 +264,7 @@ export async function quickbooksProfitAndLoss(
   if (
     !parsed.success ||
     parsed.data.Header.StartPeriod !== start ||
-    parsed.data.Header.EndPeriod !== end ||
-    parsed.data.Columns.Column[1].ColType !== "Money"
+    parsed.data.Header.EndPeriod !== end
   )
     throw invalid();
   const { Header, Rows } = parsed.data;
@@ -275,6 +274,14 @@ export async function quickbooksProfitAndLoss(
     )
   )
     return [];
+  const columns = parsed.data.Columns.Column;
+  if (
+    !Rows ||
+    columns.length !== 2 ||
+    columns[0].ColType !== "Account" ||
+    columns[1].ColType !== "Money"
+  )
+    throw invalid();
   const amounts = new Map<string, string>();
   for (const row of Rows.Row ?? []) {
     if (!row.group || !Object.hasOwn(totals, row.group)) continue;

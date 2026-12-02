@@ -168,6 +168,11 @@ const cards = {
     icon: BarChartIcon,
   },
 };
+const emptyImports: Partial<Record<ImportAction, string>> = {
+  "import-deal-outcomes": "No recently closed deals were found.",
+  "import-subscription-outcomes": "No recurring subscriptions were found.",
+  "import-profit-loss": "QuickBooks reported no data for this month.",
+};
 export function SourceConnections({
   brain,
   initial,
@@ -329,7 +334,8 @@ export function SourceConnections({
             ? `${result.pending} ${result.pending === 1 ? "finding" : "findings"} ready for owner review.`
             : result.checked
               ? "The imported records are up to date."
-              : "No records were available to import.",
+              : (emptyImports[action] ??
+                "No records were available to import."),
       );
     } catch (error) {
       setError(

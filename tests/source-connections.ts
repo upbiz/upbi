@@ -52,6 +52,7 @@ let segmentAllowed = true,
   chamberMembership = "31";
 const stripeKey = "rk_test_fixturekey123456";
 let stripePaged = false;
+let emptyQuickBooksReport = false;
 globalThis.fetch = async (input, init) => {
   const url = new URL(input.toString());
   if (url.hostname === "api.stripe.com") {
@@ -120,6 +121,18 @@ globalThis.fetch = async (input, init) => {
     assert.equal(url.searchParams.get("end_date"), "2020-02-29");
     assert.equal(url.searchParams.get("accounting_method"), "Accrual");
     assert.equal(url.searchParams.get("summarize_column_by"), "Total");
+    if (emptyQuickBooksReport)
+      return Response.json({
+        Header: {
+          ReportName: "ProfitAndLoss",
+          StartPeriod: "2020-02-01",
+          EndPeriod: "2020-02-29",
+          Currency: "USD",
+          ReportBasis: "Accrual",
+          Option: [{ Name: "NoReportData", Value: "true" }],
+        },
+        Columns: { Column: [{ ColType: "Account" }] },
+      });
     return Response.json({
       Header: {
         ReportName: "ProfitAndLoss",
@@ -687,6 +700,9 @@ async function run() {
       month,
     });
   await assert.rejects(report("2099-12"), hasStatus(422));
+  emptyQuickBooksReport = true;
+  assert.deepEqual(await report("2020-02"), { pending: 0, checked: 0 });
+  emptyQuickBooksReport = false;
   assert.deepEqual(await report("2020-02"), { pending: 1, checked: 1 });
   assert.equal((await report("2020-02")).pending, 0);
   const finance = (await see()).records.find((row) =>
