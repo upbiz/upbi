@@ -1,4 +1,5 @@
 import { runJobs } from "../server/jobs";
+import { runScheduledImports } from "../server/connections/schedules";
 import { pool } from "../server/db";
 import { setTimeout } from "node:timers/promises";
 let stopped = false;
@@ -11,6 +12,7 @@ process.on("SIGINT", () => {
 async function main() {
   do {
     try {
+      await runScheduledImports();
       const r = await runJobs();
       if (!r.pages && !stopped && !process.argv.includes("--once"))
         await setTimeout(5000);

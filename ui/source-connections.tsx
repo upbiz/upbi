@@ -12,6 +12,12 @@ import {
 import "./source-connections.css";
 
 import type { Provider } from "@/server/connections/providers";
+import {
+  scheduleLabels,
+  type Cadence,
+  type ImportSchedule,
+  type ScheduleSelection,
+} from "@/server/connections/schedule-config";
 
 type ImportAction =
   | "import"
@@ -130,6 +136,10 @@ async function call<T>(
     key?: string;
     targets?: string[];
     month?: string;
+    selection?: ScheduleSelection;
+    cadence?: Cadence;
+    schedule?: string;
+    change?: "pause" | "resume" | "remove";
   },
 ): Promise<T> {
   const response = await fetch("/api/source-connections/" + provider, {
@@ -178,12 +188,14 @@ export function SourceConnections({
   initial,
   pending,
   targets,
+  schedules,
   returned,
 }: {
   brain: string;
   initial: Row[];
   pending: { id: string; label: string }[];
   targets: { id: string; label: string; kind: "Offering" | "Location" }[];
+  schedules: (ImportSchedule & { provider: Provider })[];
   returned?: string;
 }) {
   const router = useRouter();
@@ -208,6 +220,8 @@ export function SourceConnections({
   const [location, setLocation] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
   const [month, setMonth] = useState("");
+  const [scheduleFor, setScheduleFor] = useState<Provider | null>(null);
+  const [cadence, setCadence] = useState<Cadence>("weekly");
   const workspace = "/workspace/" + encodeURIComponent(brain);
 
   async function searchSegments(query: string) {
@@ -267,6 +281,8 @@ export function SourceConnections({
         );
         setStatus(cards[provider].title + " disconnected.");
         if (provider === "hubspot") setSegmentsOpen(false);
+        if (scheduleFor === provider) setScheduleFor(null);
+        router.refresh();
         return;
       }
       let files: string[] | undefined;
@@ -302,6 +318,37 @@ export function SourceConnections({
             .setVisible(true);
         });
         if (!files.length) return;
+      }
+      if (scheduleFor === provider) {
+        const selection: ScheduleSelection =
+          action === "import-policies"
+            ? {
+                kind: "drive-policies",
+                files: files ?? [],
+                targets: [offering, location].filter(Boolean),
+              }
+            : action === "import-segment"
+              ? {
+                  kind: "hubspot-segment",
+                  segmentId,
+                  label: segmentOptions?.segments.find(
+                    (segment) => segment.id === segmentId,
+                  )?.name,
+                }
+              : action === "import-deal-outcomes"
+                ? { kind: "hubspot-outcomes" }
+                : action === "import-subscription-outcomes"
+                  ? { kind: "stripe-outcomes" }
+                  : action === "import-profit-loss"
+                    ? { kind: "quickbooks-profit-loss" }
+                    : provider === "drive"
+                      ? { kind: "drive-files", files: files ?? [] }
+                      : { kind: "hubspot-records" };
+        await call(brain, provider, "save-schedule", { selection, cadence });
+        setScheduleFor(null);
+        setStatus(`${scheduleLabels[selection.kind]} schedule saved.`);
+        router.refresh();
+        return;
       }
       const result = await call<{
         pending: number;
@@ -342,6 +389,35 @@ export function SourceConnections({
         error instanceof Error
           ? error.message
           : "Could not update the source connection.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function changeSchedule(
+    provider: Provider,
+    schedule: string,
+    change: "pause" | "resume" | "remove",
+  ) {
+    setBusy(provider);
+    setError("");
+    setStatus("");
+    try {
+      await call(brain, provider, "change-schedule", { schedule, change });
+      setStatus(
+        change === "pause"
+          ? "Schedule paused."
+          : change === "resume"
+            ? "Schedule resumed."
+            : "Schedule removed.",
+      );
+      router.refresh();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not update the import schedule.",
       );
     } finally {
       setBusy(null);
@@ -395,6 +471,10 @@ export function SourceConnections({
       <div className="source-list">
         {rows.map((row) => {
           const { title, detail, icon: Icon } = cards[row.provider];
+          const scheduling = scheduleFor === row.provider;
+          const activeSchedules = schedules.filter(
+            (schedule) => schedule.provider === row.provider,
+          );
           return (
             <section
               key={row.provider}
@@ -464,6 +544,40 @@ export function SourceConnections({
                 >
                   <h3>Imports</h3>
                   <div className="source-segment-controls source-import-actions">
+                    <button
+                      type="button"
+                      className="set-button"
+                      aria-expanded={scheduling}
+                      disabled={busy !== null || !row.ready}
+                      onClick={() => {
+                        setScheduleFor(scheduling ? null : row.provider);
+                        if (!scheduling)
+                          setCadence(
+                            row.provider === "quickbooks"
+                              ? "monthly"
+                              : "weekly",
+                          );
+                      }}
+                    >
+                      {scheduling ? "Cancel scheduling" : "Schedule an import"}
+                    </button>
+                    {scheduling && (
+                      <label>
+                        Frequency{" "}
+                        <select
+                          value={cadence}
+                          onChange={(event) =>
+                            setCadence(event.target.value as Cadence)
+                          }
+                        >
+                          <option value="daily">Daily</option>
+                          <option value="weekly">Weekly on Mondays</option>
+                          <option value="monthly">Monthly on the 1st</option>
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                  <div className="source-segment-controls source-import-actions">
                     {row.provider === "hubspot" && (
                       <>
                         <button
@@ -486,7 +600,9 @@ export function SourceConnections({
                             void take("hubspot", "import-deal-outcomes")
                           }
                         >
-                          Deal outcomes
+                          {scheduling
+                            ? "Schedule deal outcomes"
+                            : "Deal outcomes"}
                         </button>
                         <button
                           type="button"
@@ -494,7 +610,9 @@ export function SourceConnections({
                           disabled={busy !== null || !row.ready}
                           onClick={() => void take("hubspot", "import")}
                         >
-                          Companies and deals
+                          {scheduling
+                            ? "Schedule companies and deals"
+                            : "Companies and deals"}
                         </button>
                       </>
                     )}
@@ -515,7 +633,7 @@ export function SourceConnections({
                           disabled={busy !== null || !row.ready}
                           onClick={() => void take("drive", "import")}
                         >
-                          Files
+                          {scheduling ? "Choose files to schedule" : "Files"}
                         </button>
                       </>
                     )}
@@ -528,7 +646,9 @@ export function SourceConnections({
                           void take("stripe", "import-subscription-outcomes")
                         }
                       >
-                        Subscription outcomes
+                        {scheduling
+                          ? "Schedule subscription outcomes"
+                          : "Subscription outcomes"}
                       </button>
                     )}
                     {row.provider === "quickbooks" && (
@@ -536,10 +656,16 @@ export function SourceConnections({
                         type="button"
                         className="set-button"
                         disabled={busy !== null || !row.ready}
-                        aria-expanded={reportOpen}
-                        onClick={() => setReportOpen((open) => !open)}
+                        aria-expanded={scheduling ? undefined : reportOpen}
+                        onClick={() =>
+                          scheduling
+                            ? void take("quickbooks", "import-profit-loss")
+                            : setReportOpen((open) => !open)
+                        }
                       >
-                        Monthly profit and loss
+                        {scheduling
+                          ? "Schedule previous month’s profit and loss"
+                          : "Monthly profit and loss"}
                       </button>
                     )}
                   </div>
@@ -583,31 +709,34 @@ export function SourceConnections({
                   </button>
                 </form>
               )}
-              {row.provider === "quickbooks" && row.linked && reportOpen && (
-                <form
-                  className="source-segments"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void take("quickbooks", "import-profit-loss");
-                  }}
-                >
-                  <label>
-                    Completed month{" "}
-                    <input
-                      type="month"
-                      required
-                      value={month}
-                      onChange={(event) => setMonth(event.target.value)}
-                    />
-                  </label>
-                  <button
-                    className="set-button"
-                    disabled={!month || busy !== null}
+              {row.provider === "quickbooks" &&
+                row.linked &&
+                reportOpen &&
+                !scheduling && (
+                  <form
+                    className="source-segments"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void take("quickbooks", "import-profit-loss");
+                    }}
                   >
-                    Import report
-                  </button>
-                </form>
-              )}
+                    <label>
+                      Completed month{" "}
+                      <input
+                        type="month"
+                        required
+                        value={month}
+                        onChange={(event) => setMonth(event.target.value)}
+                      />
+                    </label>
+                    <button
+                      className="set-button"
+                      disabled={!month || busy !== null}
+                    >
+                      Import report
+                    </button>
+                  </form>
+                )}
               {row.provider === "drive" && row.linked && policiesOpen && (
                 <section
                   className="source-segments"
@@ -655,7 +784,9 @@ export function SourceConnections({
                     disabled={busy !== null}
                     onClick={() => void take("drive", "import-policies")}
                   >
-                    Choose policy or SOP files
+                    {scheduling
+                      ? "Choose policy or SOP files to schedule"
+                      : "Choose policy or SOP files"}
                   </button>
                 </section>
               )}
@@ -747,10 +878,94 @@ export function SourceConnections({
                         disabled={!segmentId || busy !== null}
                         onClick={() => void take("hubspot", "import-segment")}
                       >
-                        Import segment and draft ICP
+                        {scheduling
+                          ? "Schedule segment to ICP"
+                          : "Import segment and draft ICP"}
                       </button>
                     </>
                   )}
+                </section>
+              )}
+              {row.linked && activeSchedules.length > 0 && (
+                <section
+                  className="source-segments"
+                  aria-label={`${title} schedules`}
+                >
+                  <h3>Scheduled imports</h3>
+                  <ul className="source-schedules">
+                    {activeSchedules.map((schedule) => (
+                      <li key={schedule.id}>
+                        <div>
+                          <strong>
+                            {scheduleLabels[schedule.selection.kind]}
+                          </strong>
+                          {schedule.selection.kind === "hubspot-segment" && (
+                            <small>
+                              {schedule.selection.label ||
+                                `Segment ${schedule.selection.segmentId}`}
+                            </small>
+                          )}
+                          {"files" in schedule.selection && (
+                            <small>
+                              {schedule.selection.files.length} selected files
+                            </small>
+                          )}
+                          <small className="source-schedule-time">
+                            {schedule.cadence} ·{" "}
+                            {schedule.nextRunAt ? (
+                              <>
+                                Next{" "}
+                                <time dateTime={schedule.nextRunAt}>
+                                  {schedule.nextRunAt.slice(0, 10)}
+                                </time>{" "}
+                                (UTC)
+                              </>
+                            ) : (
+                              "Paused"
+                            )}
+                          </small>
+                          {schedule.lastRunAt && (
+                            <small>
+                              Last run {schedule.lastRunAt.slice(0, 10)} ·{" "}
+                              {schedule.lastStatus === "completed"
+                                ? `${schedule.checked} checked, ${schedule.pending} findings`
+                                : "Failed · check connection"}
+                            </small>
+                          )}
+                        </div>
+                        <div className="source-actions">
+                          <button
+                            type="button"
+                            className="set-button"
+                            disabled={busy !== null || !row.ready}
+                            onClick={() =>
+                              void changeSchedule(
+                                row.provider,
+                                schedule.id,
+                                schedule.nextRunAt ? "pause" : "resume",
+                              )
+                            }
+                          >
+                            {schedule.nextRunAt ? "Pause" : "Resume"}
+                          </button>
+                          <button
+                            type="button"
+                            className="set-button"
+                            disabled={busy !== null}
+                            onClick={() =>
+                              void changeSchedule(
+                                row.provider,
+                                schedule.id,
+                                "remove",
+                              )
+                            }
+                          >
+                            Remove schedule
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </section>
               )}
             </section>

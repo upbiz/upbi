@@ -22,6 +22,21 @@ type ImportOptions =
   | { kind: "stripe-outcomes" }
   | { kind: "quickbooks-profit-loss"; month: string };
 
+export async function requirePolicyTargets(
+  db: Db,
+  brain: string,
+  targets: string[],
+) {
+  const unique = [...new Set(targets)];
+  if (!unique.length) return;
+  const validated = await db.query(
+    `SELECT w.id FROM website_records w JOIN knowledge k USING(brain,id)
+     WHERE w.brain=$1 AND w.id=ANY($2::text[]) AND w.kind IN ('Offering','Location') AND k.approved`,
+    [brain, unique],
+  );
+  if (validated.rowCount !== unique.length) throw bad();
+}
+
 export async function importSource(
   brain: string,
   actor: string,
@@ -98,15 +113,8 @@ export async function prepareSourceImport(
         "source_changed",
         "The connection changed during import. Try again.",
       );
-    if (options?.kind === "drive-policies" && options.targets.length) {
-      const targets = new Set(options.targets);
-      const validated = await db.query(
-        `SELECT w.id FROM website_records w JOIN knowledge k USING(brain,id)
-         WHERE w.brain=$1 AND w.id=ANY($2::text[]) AND w.kind IN ('Offering','Location') AND k.approved`,
-        [brain, [...targets]],
-      );
-      if (validated.rowCount !== targets.size) throw bad();
-    }
+    if (options?.kind === "drive-policies")
+      await requirePolicyTargets(db, brain, options.targets);
     const existing = (
       await db.query<{
         external_id: string;

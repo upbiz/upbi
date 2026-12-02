@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { actorForUser } from "@/server/auth/settings";
 import { HttpError } from "@/server/common";
 import { sourceSettings, sourcesPath } from "@/server/connections/oauth";
+import { listImportSchedules } from "@/server/connections/schedules";
 import { transaction } from "@/server/db";
 import { currentUser } from "@/server/site-access";
 import { SettingsHeader } from "@/ui/company-settings";
@@ -23,33 +24,41 @@ export default async function Page({
   const user = await currentUser(new Headers(await headers()));
   if (!user)
     redirect("/sign-in?returnTo=" + encodeURIComponent(sourcesPath(brain)));
-  const { sources, name, pending, targets } = await transaction(async (db) => {
-    const sources = await sourceSettings(db, brain, actorForUser(user.id));
-    const { rows } = await db.query<{ name: string }>(
-      "SELECT name FROM brains WHERE id=$1",
-      [brain],
-    );
-    const pending = (
-      await db.query<{ id: string; label: string }>(
-        `SELECT w.id,w.label FROM website_records w JOIN website_findings f ON f.brain=w.brain AND f.record_id=w.id
+  const { sources, name, pending, targets, schedules } = await transaction(
+    async (db) => {
+      const sources = await sourceSettings(db, brain, actorForUser(user.id));
+      const { rows } = await db.query<{ name: string }>(
+        "SELECT name FROM brains WHERE id=$1",
+        [brain],
+      );
+      const pending = (
+        await db.query<{ id: string; label: string }>(
+          `SELECT w.id,w.label FROM website_records w JOIN website_findings f ON f.brain=w.brain AND f.record_id=w.id
        JOIN sources s ON s.brain=f.brain AND s.id=f.source_id AND s.active
        WHERE w.brain=$1 AND f.status='pending' AND f.connector_base_revision IS NOT NULL ORDER BY f.observed_at DESC,w.id`,
-        [brain],
-      )
-    ).rows;
-    const targets = (
-      await db.query<{
-        id: string;
-        label: string;
-        kind: "Offering" | "Location";
-      }>(
-        `SELECT w.id,w.label,w.kind FROM website_records w JOIN knowledge k USING(brain,id)
+          [brain],
+        )
+      ).rows;
+      const targets = (
+        await db.query<{
+          id: string;
+          label: string;
+          kind: "Offering" | "Location";
+        }>(
+          `SELECT w.id,w.label,w.kind FROM website_records w JOIN knowledge k USING(brain,id)
        WHERE w.brain=$1 AND w.kind IN ('Offering','Location') AND k.approved ORDER BY w.kind,w.label,w.id`,
-        [brain],
-      )
-    ).rows;
-    return { sources, name: rows[0].name, pending, targets };
-  }, true).catch((error: unknown) => {
+          [brain],
+        )
+      ).rows;
+      const schedules = await listImportSchedules(
+        db,
+        brain,
+        actorForUser(user.id),
+      );
+      return { sources, name: rows[0].name, pending, targets, schedules };
+    },
+    true,
+  ).catch((error: unknown) => {
     if (error instanceof HttpError && error.status === 404) notFound();
     throw error;
   });
@@ -62,6 +71,7 @@ export default async function Page({
         initial={sources}
         pending={pending}
         targets={targets}
+        schedules={schedules}
         returned={connection}
       />
     </div>

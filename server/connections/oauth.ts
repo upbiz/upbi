@@ -204,6 +204,10 @@ async function saveConnection(
   tokens: Credentials,
 ) {
   await db.query(
+    "UPDATE source_import_schedules SET next_run_at=NULL,lease=NULL,lease_until=NULL WHERE brain=$1 AND provider=$2",
+    [brain, provider],
+  );
+  await db.query(
     `INSERT INTO source_connections(brain,provider,generation,credential) VALUES($1,$2,$3,$4)
     ON CONFLICT(brain,provider) DO UPDATE SET generation=excluded.generation,credential=excluded.credential,
     linked_at=now(),imported_at=NULL`,

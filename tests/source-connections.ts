@@ -14,6 +14,14 @@ import {
 import { hubspotSegments } from "../server/connections/providers";
 import { reviewFinding } from "../server/website/review";
 import { ensureRecord, snapshot, startCompany } from "../server/website/store";
+import {
+  changeImportSchedule,
+  listImportSchedules,
+  nextImportRun,
+  previousReportMonth,
+  runScheduledImports,
+  saveImportSchedule,
+} from "../server/connections/schedules";
 
 const actor = "owner-test-source",
   viewer = "viewer-test-source";
@@ -53,6 +61,10 @@ let segmentAllowed = true,
 const stripeKey = "rk_test_fixturekey123456";
 let stripePaged = false;
 let emptyQuickBooksReport = false;
+let expectedReportMonth = "2020-02",
+  reportReads = 0;
+let deniedPolicy = false;
+let waitForPolicyExport: (() => Promise<void>) | undefined;
 globalThis.fetch = async (input, init) => {
   const url = new URL(input.toString());
   if (url.hostname === "api.stripe.com") {
@@ -117,16 +129,20 @@ globalThis.fetch = async (input, init) => {
     if (url.pathname.endsWith("/companyinfo/123"))
       return Response.json({ CompanyInfo: { Id: "1" } });
     assert.equal(url.pathname, "/v3/company/123/reports/ProfitAndLoss");
-    assert.equal(url.searchParams.get("start_date"), "2020-02-01");
-    assert.equal(url.searchParams.get("end_date"), "2020-02-29");
+    reportReads++;
+    const [year, month] = expectedReportMonth.split("-").map(Number);
+    const start = `${expectedReportMonth}-01`,
+      end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    assert.equal(url.searchParams.get("start_date"), start);
+    assert.equal(url.searchParams.get("end_date"), end);
     assert.equal(url.searchParams.get("accounting_method"), "Accrual");
     assert.equal(url.searchParams.get("summarize_column_by"), "Total");
     if (emptyQuickBooksReport)
       return Response.json({
         Header: {
           ReportName: "ProfitAndLoss",
-          StartPeriod: "2020-02-01",
-          EndPeriod: "2020-02-29",
+          StartPeriod: start,
+          EndPeriod: end,
           Currency: "USD",
           ReportBasis: "Accrual",
           Option: [{ Name: "NoReportData", Value: "true" }],
@@ -136,8 +152,8 @@ globalThis.fetch = async (input, init) => {
     return Response.json({
       Header: {
         ReportName: "ProfitAndLoss",
-        StartPeriod: "2020-02-01",
-        EndPeriod: "2020-02-29",
+        StartPeriod: start,
+        EndPeriod: end,
         Currency: "USD",
         ReportBasis: "Accrual",
       },
@@ -203,6 +219,8 @@ globalThis.fetch = async (input, init) => {
       return new Response(null, { status: 403 });
     if (url.pathname.endsWith("/export")) {
       assert.equal(url.searchParams.get("mimeType"), "text/plain");
+      if (deniedPolicy) return new Response(null, { status: 503 });
+      await waitForPolicyExport?.();
       return new Response(documentText);
     }
     return Response.json({
@@ -719,6 +737,199 @@ async function run() {
     findingId: finance.findings[0].id,
   });
   assert.ok(!(await see(viewer)).records.some((row) => row.id === finance.id));
+
+  assert.equal(
+    nextImportRun("daily", new Date("2028-02-28T06:01Z")).toISOString(),
+    "2028-02-29T06:00:00.000Z",
+  );
+  assert.equal(
+    nextImportRun("weekly", new Date("2028-01-01T10:00Z")).toISOString(),
+    "2028-01-03T06:00:00.000Z",
+  );
+  assert.equal(
+    nextImportRun("monthly", new Date("2027-12-31T12:00Z")).toISOString(),
+    "2028-01-01T06:00:00.000Z",
+  );
+  assert.equal(previousReportMonth(new Date("2028-01-01T06:00Z")), "2027-12");
+  const financeSchedule = { kind: "quickbooks-profit-loss" } as const;
+  const schedule = (principal = actor) =>
+    transaction((db) =>
+      saveImportSchedule(
+        db,
+        brain,
+        principal,
+        "quickbooks",
+        financeSchedule,
+        "monthly",
+      ),
+    );
+  const schedules = (principal = actor) =>
+    transaction((db) => listImportSchedules(db, brain, principal), true);
+  const forceDue = (scheduleId: string) =>
+    pool().query(
+      "UPDATE source_import_schedules SET next_run_at=now()-interval '1 minute' WHERE brain=$1 AND id=$2",
+      [brain, scheduleId],
+    );
+  await assert.rejects(schedule(viewer), hasStatus(404));
+  await assert.rejects(schedules(viewer), hasStatus(404));
+  await assert.rejects(
+    transaction((db) =>
+      saveImportSchedule(
+        db,
+        brain,
+        actor,
+        "hubspot",
+        financeSchedule,
+        "monthly",
+      ),
+    ),
+    hasStatus(400),
+  );
+  await schedule();
+  await schedule();
+  assert.equal((await schedules()).length, 1);
+  const scheduledFinance = (await schedules())[0];
+  assert.equal(scheduledFinance.cadence, "monthly");
+  assert.equal(scheduledFinance.lastStatus, null);
+  await forceDue(scheduledFinance.id);
+  expectedReportMonth = previousReportMonth(new Date());
+  const before = reportReads;
+  const ticks = await Promise.all([
+    runScheduledImports(),
+    runScheduledImports(),
+  ]);
+  assert.equal(ticks[0].completed + ticks[1].completed, 1);
+  assert.equal(reportReads - before, 1);
+  const scheduledRecord = (await see()).records.find(
+    (row) => row.label === `Profit and loss · ${expectedReportMonth} · sandbox`,
+  )!;
+  assert.equal(scheduledRecord.visibility, "private");
+  assert.equal(scheduledRecord.findings[0].status, "pending");
+  assert.ok(
+    !(await see(viewer)).records.some((row) => row.id === scheduledRecord.id),
+  );
+  const receipt = (await schedules())[0];
+  assert.equal(receipt.lastStatus, "completed");
+  assert.equal(receipt.pending, 1);
+  assert.equal(receipt.checked, 1);
+  assert.ok(receipt.nextRunAt! > receipt.lastRunAt!);
+  assert.deepEqual(await runScheduledImports(), { completed: 0, failed: 0 });
+
+  await transaction((db) =>
+    saveImportSchedule(
+      db,
+      brain,
+      actor,
+      "drive",
+      { kind: "drive-policies", files: ["fixtureDoc"], targets: [location] },
+      "weekly",
+    ),
+  );
+  const scheduledDrive = (await schedules()).find(
+    (row) => row.provider === "drive",
+  )!;
+  await assert.rejects(
+    transaction((db) =>
+      saveImportSchedule(
+        db,
+        brain,
+        actor,
+        "drive",
+        {
+          kind: "drive-policies",
+          files: ["anotherDoc", "fixtureDoc"],
+          targets: [],
+        },
+        "daily",
+      ),
+    ),
+    hasStatus(409),
+  );
+  await forceDue(scheduledDrive.id);
+  deniedPolicy = true;
+  assert.deepEqual(await runScheduledImports(), { completed: 0, failed: 1 });
+  const failure = (await schedules()).find(
+    (row) => row.id === scheduledDrive.id,
+  )!;
+  assert.equal(failure.lastStatus, "failed");
+  assert.equal(failure.pending, null);
+  assert.ok(failure.nextRunAt! > failure.lastRunAt!);
+  const change = (action: "pause" | "resume" | "remove") =>
+    transaction((db) =>
+      changeImportSchedule(
+        db,
+        brain,
+        actor,
+        "drive",
+        scheduledDrive.id,
+        action,
+      ),
+    );
+  await change("pause");
+  assert.equal(
+    (await schedules()).find((row) => row.id === scheduledDrive.id)!.nextRunAt,
+    null,
+  );
+  assert.deepEqual(await runScheduledImports(), { completed: 0, failed: 0 });
+  await change("resume");
+  assert.ok(
+    (await schedules()).find((row) => row.id === scheduledDrive.id)!.nextRunAt,
+  );
+  const reconnect = await begin("drive");
+  challenge = reconnect.searchParams.get("code_challenge")!;
+  assert.equal(
+    (
+      await finishConnection(
+        "drive",
+        actor,
+        reconnect.searchParams.get("state")!,
+        "mock-code",
+      )
+    ).connected,
+    true,
+  );
+  assert.equal(
+    (await schedules()).find((row) => row.id === scheduledDrive.id)?.nextRunAt,
+    null,
+  );
+  await change("resume");
+  await forceDue(scheduledDrive.id);
+  deniedPolicy = false;
+  documentText =
+    "The pickup policy should stay out of review after the connection is removed.";
+  let startExport!: () => void;
+  let releaseExport!: () => void;
+  const exportStarted = new Promise<void>((resolve) => {
+    startExport = resolve;
+  });
+  const exportReleased = new Promise<void>((resolve) => {
+    releaseExport = resolve;
+  });
+  waitForPolicyExport = async () => {
+    startExport();
+    await exportReleased;
+  };
+  const duringImport = runScheduledImports();
+  await Promise.race([
+    exportStarted,
+    duringImport.then(() => {
+      throw new Error("The scheduled Drive export did not start.");
+    }),
+  ]);
+  await transaction((db) => disconnectSource(db, brain, actor, "drive"));
+  releaseExport();
+  assert.deepEqual(await duringImport, { completed: 0, failed: 0 });
+  assert.ok(!(await schedules()).some((row) => row.id === scheduledDrive.id));
+  assert.ok(
+    !(await see()).records.some((row) =>
+      row.findings.some((finding) =>
+        finding.value.includes("after the connection is removed"),
+      ),
+    ),
+  );
+  console.log(
+    "PASS scheduled imports honor UTC cadence, current ownership, exclusive claims, private review, safe failure receipts, pause/resume and disconnect.",
+  );
   await transaction((db) => disconnectSource(db, brain, actor, "hubspot"));
   await assert.rejects(
     importSource(brain, actor, "hubspot", []),

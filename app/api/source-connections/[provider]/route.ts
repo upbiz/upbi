@@ -16,6 +16,14 @@ import {
   providerId,
 } from "@/server/connections/providers";
 import { reportMonth, restrictedStripeKey } from "@/server/connections/finance";
+import {
+  scheduleCadence,
+  scheduleSelection,
+} from "@/server/connections/schedule-config";
+import {
+  changeImportSchedule,
+  saveImportSchedule,
+} from "@/server/connections/schedules";
 import { transaction } from "@/server/db";
 import { json, problem } from "@/server/http";
 import { limitedJson, sameOrigin } from "@/server/requests";
@@ -66,6 +74,18 @@ const input = z.discriminatedUnion("action", [
     action: z.literal("import-profit-loss"),
     month: reportMonth,
   }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("save-schedule"),
+    selection: scheduleSelection,
+    cadence: scheduleCadence,
+  }),
+  z.strictObject({
+    brain: brainId,
+    action: z.literal("change-schedule"),
+    schedule: z.uuid(),
+    change: z.enum(["pause", "resume", "remove"]),
+  }),
 ]);
 
 export async function POST(
@@ -105,6 +125,32 @@ export async function POST(
     if (action === "disconnect") {
       await transaction((db) => disconnectSource(db, brain, actor, source));
       return json({ disconnected: true });
+    }
+    if (operation.action === "save-schedule") {
+      await transaction((db) =>
+        saveImportSchedule(
+          db,
+          brain,
+          actor,
+          source,
+          operation.selection,
+          operation.cadence,
+        ),
+      );
+      return json({ saved: true });
+    }
+    if (operation.action === "change-schedule") {
+      await transaction((db) =>
+        changeImportSchedule(
+          db,
+          brain,
+          actor,
+          source,
+          operation.schedule,
+          operation.change,
+        ),
+      );
+      return json({ saved: true });
     }
     if (operation.action === "connect-stripe") {
       if (source !== "stripe") throw bad();

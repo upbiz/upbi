@@ -86,6 +86,26 @@
 .source-import-actions {
   flex-wrap: wrap;
 }
+.source-schedules {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+.source-schedules li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.source-schedules small {
+  display: block;
+}
+.source-schedule-time::first-letter {
+  text-transform: uppercase;
+}
 .source-segments h3 {
   margin: 0;
   font-size: 0.875rem;

@@ -1,4 +1,5 @@
 import { runJobs } from "@/server/jobs";
+import { runScheduledImports } from "@/server/connections/schedules";
 import { invalid } from "@/server/common";
 import { json, problem } from "@/server/http";
 import { timingSafeEqual, createHash } from "node:crypto";
@@ -17,13 +18,14 @@ export async function GET(req: Request) {
     )
       throw invalid();
     const end = Date.now() + 25000;
+    const imports = await runScheduledImports();
     let reads = 0;
     do {
       const result = await runJobs();
       reads += result.pages;
       if (!result.pages) break;
     } while (Date.now() < end);
-    return json({ processed: reads });
+    return json({ processed: reads, imports });
   } catch (e) {
     return problem(e);
   }

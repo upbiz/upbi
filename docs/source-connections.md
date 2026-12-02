@@ -2,6 +2,14 @@
 
 A **source connection** authorizes a provider account for a brain. An **import** chooses which provider data to read and which knowledge to propose. Owners run imports from the source settings and review their findings in UPBI.
 
+## Scheduled imports
+
+On a connected app, select **Schedule an import**, choose a frequency, then choose the import. Use the same Drive file picker and HubSpot segment picker to select the specific data to refresh. QuickBooks reads the previous completed UTC calendar month. Scheduling the same selection again updates its frequency. Each selected Drive file can appear in one schedule per import type. Scheduled imports use the same source permissions and owner review queue as manual imports.
+
+Daily imports become due at 06:00 UTC, weekly imports on Monday, and monthly imports on the first of the month. UPBI Cloud checks for due work with its existing daily cron. The hosting plan can delay invocation within the scheduled hour. Self-hosted installations use `pnpm worker` or their own scheduler calling `/api/jobs/tick` with their `CRON_SECRET` bearer token. A failed import retries on the next daily check. Overdue imports read the latest available data when the worker catches up.
+
+Each schedule shows its next run and last result. You can pause, resume, or remove it without deleting previously imported findings. Reconnecting pauses existing schedules until the owner resumes them. Disconnecting removes schedules for that source.
+
 In a claimed company brain, open **Source connections** as the owner. Connect the account, import, and open a finding from **Awaiting review**. New imported records are pending. The review drawer shows the source and lets the owner decide which app grants, if any, receive the approved fact. A reimport proposes changed content under the same record ID. If the owner corrected that record while a proposal was pending, the stale proposal can be dismissed and reviewed again against the current record.
 
 Connecting a source authorizes ingestion into UPBI. The existing **App access** flow controls release to apps and assistants, including MCP. Imported evidence uses restricted visibility. Disconnecting clears the stored credentials and stops future imports through UPBI. Previously imported records remain reviewable. Revoke the UPBI app from the provider account to withdraw its authorization there too.

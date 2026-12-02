@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { bad, HttpError } from "../common";
 export const providerId = z.enum(["drive", "hubspot", "stripe", "quickbooks"]);
 export type Provider = z.infer<typeof providerId>;
@@ -79,13 +80,16 @@ export async function readBounded(response: Response, max = 524288) {
     await reader.cancel().catch(() => {});
   }
 }
+export const sourceDeadline = new AsyncLocalStorage<AbortSignal>();
 async function request(url: string, init: RequestInit) {
+  const deadline = sourceDeadline.getStore();
+  const timeout = AbortSignal.timeout(12000);
   try {
     return await fetch(url, {
       ...init,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(12000),
+      signal: deadline ? AbortSignal.any([deadline, timeout]) : timeout,
     });
   } catch {
     throw upstream();

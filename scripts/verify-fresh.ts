@@ -27,6 +27,7 @@ async function main() {
     DATABASE_URL: url.toString(),
     UPBI_BASE_URL: base,
     UPBI_DEMO: "1",
+    CRON_SECRET: randomUUID(),
   };
   const command = (file: string) =>
     execFileSync(process.execPath, ["--import", "tsx", file], {
@@ -83,6 +84,16 @@ async function main() {
       await new Promise((r) => setTimeout(r, 200));
     }
     assert.ok(ready, "Fresh app could not serve consent.");
+    assert.equal((await fetch(base + "/api/jobs/tick")).status, 401);
+    const tick = await fetch(base + "/api/jobs/tick", {
+      headers: { Authorization: "Bearer " + env.CRON_SECRET },
+    });
+    assert.equal(tick.status, 200);
+    assert.deepEqual(await tick.json(), {
+      processed: 0,
+      imports: { completed: 0, failed: 0 },
+    });
+    console.log("PASS scheduled import tick requires the cron secret.");
     command("tests/site-admin.ts");
     command("tests/walkthrough.ts");
     command("tests/milestone.ts");
