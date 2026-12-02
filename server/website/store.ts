@@ -12,7 +12,6 @@ import {
 } from "../common";
 import { evidence } from "../ingestion";
 import { findCatalogField } from "../catalog";
-import { connectorCatalog } from "../connections/catalog";
 import { activeGrants } from "../permissions";
 import { siteKey, compact, type Candidate, type WebsitePage } from "./extract";
 import { webUrl, readWebsitePage } from "./fetch";
@@ -34,6 +33,7 @@ import type {
   WebsiteSchedule,
 } from "./types";
 import { canRunWebsiteScan } from "./types";
+import { findingNavigation } from "./navigation";
 
 export async function membership(db: Db, brain: string, actor: string) {
   const r = (
@@ -258,27 +258,8 @@ export async function snapshot(
         label: r.label,
         catalogPath: r.natural_key.startsWith("demo:")
           ? findCatalogField(r.natural_key.slice(5))?.path
-          : r.natural_key.startsWith("source:") &&
-              rows.some((row) => row.natural_key.startsWith("demo:"))
-            ? r.kind === "ICP"
-              ? [
-                  "Marketing and sales",
-                  "Ideal customer profiles",
-                  r.label,
-                  "Profile summary",
-                ]
-              : [
-                  "Connected sources",
-                  connectorCatalog[
-                    r.natural_key.split(
-                      ":",
-                      3,
-                    )[1] as keyof typeof connectorCatalog
-                  ]?.name ?? "Source",
-                  r.label,
-                  r.label,
-                ]
-            : undefined,
+          : undefined,
+        navigationPath: findingNavigation(r.natural_key, r.kind, r.label),
         value,
         approved: approvedRead,
         ...(owner ? { visibility: r.visibility } : {}),

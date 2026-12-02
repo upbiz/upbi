@@ -31,6 +31,7 @@ import {
 } from "./studio";
 import {
   websiteGraph,
+  websiteSourcesNode,
   websiteIndex,
   companyIcon,
   recordTitle,
@@ -101,6 +102,7 @@ export function WebsiteView({
     assistantMode = b?.scanMode === "assistant",
     observeScan = assistantMode || (b ? !canRunWebsiteScan(b.role) : false);
   const select = (id: string) => {
+    if (id === websiteSourcesNode) return navigate("source");
     setSelected(id);
     if (id.startsWith("function:")) {
       setQuery("");
@@ -420,7 +422,7 @@ export function WebsiteView({
         />
         {b && (
           <div className="workspace-shortcuts">
-            {selected !== b.id && b.records.some((r) => r.catalogPath) && (
+            {selected !== b.id && (
               <button
                 className="text-button"
                 onClick={() => {
@@ -445,9 +447,10 @@ export function WebsiteView({
               ["Company", "company"],
               ...(b
                 ? [
-                    ["Source", "evidence"],
-                    ["Fact", "attribute"],
-                    ["Question", "rule"],
+                    ["Function", "rule"],
+                    ["Collection", "evidence"],
+                    ["Card", "offer"],
+                    ["Source", "attribute"],
                   ]
                 : [
                     ["Offering", "offer"],

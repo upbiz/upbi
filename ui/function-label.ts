@@ -22,11 +22,15 @@ const groups = [
   ["Finance", "Finance and accounting"],
 ] as const;
 
-const functions = new Map<string, { id: string; name: string; order: number }>(
-  groups.flatMap(([name, primary, ...areas], order) =>
-    [primary, ...areas].map(
-      (area) => [area, { id: "function:" + primary, name, order }] as const,
-    ),
+export const companyFunctions = groups.map(([name, primary], order) => ({
+  id: "function:" + primary,
+  name,
+  order,
+}));
+
+const functions = new Map<string, (typeof companyFunctions)[number]>(
+  groups.flatMap(([, primary, ...areas], order) =>
+    [primary, ...areas].map((area) => [area, companyFunctions[order]] as const),
   ),
 );
 

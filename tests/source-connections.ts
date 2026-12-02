@@ -414,6 +414,10 @@ async function run() {
     imported.findings[0].url,
     "https://drive.google.com/open?id=fixtureDoc",
   );
+  assert.deepEqual(imported.navigationPath?.slice(0, 2), [
+    "Business improvement and knowledge",
+    "Imported documents",
+  ]);
   assert.equal(imported.approved, false);
   assert.ok(
     !(await see(viewer)).records.some((record) => record.id === imported.id),
@@ -731,6 +735,11 @@ async function run() {
     /sandbox · Accrual · USD\nIncome: 125.00\nNet income: -42.75/,
   );
   assert.doesNotMatch(JSON.stringify(finance), /Personal customer data/);
+  assert.deepEqual(finance.navigationPath?.slice(0, 2), [
+    "Finance and accounting",
+    "Profit and loss",
+  ]);
+  assert.match(finance.findings[0].excerpt, /QuickBooks Profit and Loss/);
   await approve({
     recordId: finance.id,
     revision: finance.revision,

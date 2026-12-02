@@ -2,6 +2,7 @@ import type { WebsiteBrain, WebRecord } from "@/server/website/types";
 import type { GraphEdge, GraphNode } from "./graph";
 import sample from "@/docs/contract/examples/daybreak-support.json";
 import { demoGraph, demoIndex } from "./demo-graph";
+import { navigationFunction } from "./function-label";
 export const recordTitle = (r: WebRecord) =>
   r.kind === "Company" || r.kind === "Offering" || r.kind === "Location"
     ? r.value || r.label
@@ -26,7 +27,6 @@ const observedRecordPaths: Record<string, readonly [string, string, string]> = {
   Company: ["Company profile", "Identity", "Company identity"],
   Location: ["Company profile", "Locations", "Operating locations"],
   Offering: ["Products, services and development", "Catalog", "Offerings"],
-  ICP: ["Marketing and sales", "Market profile", "Ideal customer profiles"],
 };
 
 export function websiteIndex(brain: WebsiteBrain) {
@@ -39,108 +39,109 @@ export function websiteIndex(brain: WebsiteBrain) {
         value: record.value,
         path:
           record.catalogPath ??
+          record.navigationPath ??
           ([
-            ...(observedRecordPaths[record.kind] ?? [
-              "Workspace records",
-              "Other knowledge",
-              "Additional records",
-            ]),
+            ...(Object.hasOwn(observedRecordPaths, record.kind)
+              ? observedRecordPaths[record.kind]
+              : ([
+                  "Workspace records",
+                  record.findings.some(
+                    (finding) => finding.author === "Website",
+                  )
+                    ? "Website findings"
+                    : "Other knowledge",
+                  record.label,
+                ] as const)),
             record.label,
           ] as const),
       })),
+    true,
   );
 }
+
+const companyFunction = navigationFunction("Company profile").id;
+export const websiteSourcesNode = companyFunction + "/Website sources";
 
 export function websiteGraph(
   b: WebsiteBrain,
   selected = "",
   branches = websiteIndex(b),
 ) {
-  if (b.records.some((record) => record.catalogPath)) {
-    return demoGraph(b.name, branches, selected, b.id, b.sourceRelationships);
+  const { nodes, edges } = demoGraph(
+    b.name,
+    branches,
+    selected,
+    b.id,
+    b.sourceRelationships,
+  );
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const records = new Map(b.records.map((record) => [record.id, record]));
+  const cards = new Map<string, string>();
+  for (const { collections } of branches) {
+    for (const { cards: entries } of collections) {
+      for (const card of entries) {
+        for (const field of card.fields) cards.set(field.id, card.id);
+        const node = byId.get(card.id);
+        if (
+          node &&
+          card.fields.length === 1 &&
+          !records.get(card.fields[0].id)?.catalogPath
+        ) {
+          // A standalone finding can open directly from its card.
+          node.parentNode = card.fields[0].id;
+          if (selected === node.parentNode) node.label = card.name;
+        }
+      }
+    }
   }
-  const nodes: GraphNode[] = [
-      {
-        id: b.id,
-        label: short(b.name),
-        title: b.name,
-        hint: b.name,
-        kind: "company",
-      },
-    ],
-    edges: GraphEdge[] = [];
-  const pages = b.pages,
-    records = b.records.filter((r) => r.id !== b.id);
-  pages.forEach((p, i) => {
-    const path = new URL(p.url),
-      name =
-        i === 0 && p.url === b.url
-          ? path.hostname
-          : path.pathname
-              .split("/")
-              .filter(Boolean)
-              .pop()
-              ?.replace(/[-_]/g, " ") || p.title;
-    const node = {
-      id: p.id,
-      label: short(name),
-      title: name,
-      hint: p.title,
-      kind: "evidence",
-    };
-    nodes.push(node);
-    edges.push({
-      from:
-        p.parentId && pages.some((x) => x.id === p.parentId)
-          ? p.parentId
-          : b.id,
-      to: p.id,
-      relation: p.parentId ? "links to" : "website",
-    });
+  const citations = new Map<string, Set<string>>();
+  for (const record of b.records) {
+    const endpoint = byId.has(record.id) ? record.id : cards.get(record.id);
+    if (!endpoint || !byId.has(endpoint)) continue;
+    for (const finding of record.findings) {
+      if (!finding.url || finding.author !== "Website") continue;
+      const targets = citations.get(finding.url) ?? new Set<string>();
+      targets.add(endpoint);
+      citations.set(finding.url, targets);
+    }
+  }
+  const allPages =
+    !selected ||
+    selected === b.id ||
+    selected === companyFunction ||
+    b.pages.some((page) => page.id === selected);
+  const pages = b.pages.filter((page) => allPages || citations.has(page.url));
+  if (!pages.length) return { nodes, edges };
+
+  nodes.push({
+    id: websiteSourcesNode,
+    label: "Website sources",
+    kind: "collection",
+    family: "evidence",
   });
-  records.forEach((r) => {
-    const citations = pages.filter((p) =>
-      r.findings.some((f) => f.url === p.url),
-    );
+  edges.push({ from: companyFunction, to: websiteSourcesNode });
+  const pageIds = new Set(pages.map((page) => page.id));
+  for (const page of pages) {
     nodes.push({
-      id: r.id,
-      label: short(recordTitle(r)),
-      title: recordTitle(r),
-      hint: recordTitle(r),
-      kind:
-        r.id === b.questionId && !r.approved
-          ? "rule"
-          : r.kind === "Offering"
-            ? "offer"
-            : r.kind === "Location"
-              ? "place"
-              : "attribute",
+      id: page.id,
+      label: selected === page.id ? short(page.title) : "",
+      title: page.title,
+      kind: "evidence",
+      family: "attribute",
     });
-    edges.push({
-      from: b.id,
-      to: r.id,
-      relation:
-        r.kind === "Offering"
-          ? "offers"
-          : r.kind === "Location"
-            ? "operates"
-            : "about",
-    });
-    for (const p of citations)
+    edges.push({ from: websiteSourcesNode, to: page.id });
+    if (page.parentId && pageIds.has(page.parentId))
       edges.push({
-        from: p.id,
-        to: r.id,
-        relation: "Source for this record",
+        from: page.parentId,
+        to: page.id,
+        relation: "Links to page",
         semantic: true,
       });
-  });
-  const ids = new Set(nodes.map((node) => node.id));
-  for (const link of b.sourceRelationships ?? []) {
-    if (ids.has(link.from) && ids.has(link.to))
+    for (const to of citations.get(page.url) ?? [])
       edges.push({
-        from: link.from,
-        to: link.to,
-        relation: link.label,
+        from: page.id,
+        to,
+        relation: "Source for this record",
         semantic: true,
       });
   }

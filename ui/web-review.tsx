@@ -23,6 +23,16 @@ export type Action = (
   body?: Record<string, unknown>,
 ) => Promise<any>;
 const contactQuestion = "How should a customer contact this company?";
+
+function FindingSourceLink({ url }: { url: string | null }) {
+  const source = url && URL.parse(url);
+  if (!source || !["http:", "https:"].includes(source.protocol)) return null;
+  return (
+    <a href={source.href} target="_blank" rel="noreferrer">
+      Open source · {source.hostname} <ArrowTopRightIcon />
+    </a>
+  );
+}
 export function RecordReview({
   brain: b,
   record: r,
@@ -258,11 +268,7 @@ export function RecordReview({
               <details>
                 <summary>Source excerpt</summary>
                 <blockquote>{f.excerpt}</blockquote>
-                {f.url && (
-                  <a href={f.url} target="_blank" rel="noreferrer">
-                    {new URL(f.url).hostname} <ArrowTopRightIcon />
-                  </a>
-                )}
+                <FindingSourceLink url={f.url} />
               </details>
               {owner && f.status === "pending" && (
                 <div className="sheet-actions">

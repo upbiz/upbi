@@ -66,6 +66,7 @@ export function KnowledgeTree({
       }
     >
       <summary>{branch.name}</summary>
+      {!branch.collections.length && <p className="quiet">No records yet.</p>}
       {branch.collections.map((group) => (
         <details
           className="demo-disclosure"

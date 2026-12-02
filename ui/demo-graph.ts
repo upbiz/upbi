@@ -1,6 +1,6 @@
 import type { GraphEdge, GraphNode } from "./graph";
 import type { DemoDefinition, DemoField } from "./demo-schema";
-import { navigationFunction } from "./function-label";
+import { companyFunctions, navigationFunction } from "./function-label";
 export type GraphField = Pick<DemoField, "id" | "label" | "path" | "value">;
 
 export type Branch = {
@@ -17,8 +17,12 @@ export type Branch = {
   }[];
 };
 
-export function demoIndex<T extends GraphField>(fields: T[]) {
-  const branches = new Map<string, Branch & { order: number }>();
+export function demoIndex(fields: GraphField[], includeEmptyFunctions = false) {
+  const branches = new Map<string, Branch & { order: number }>(
+    includeEmptyFunctions
+      ? companyFunctions.map((fn) => [fn.id, { ...fn, collections: [] }])
+      : [],
+  );
   for (const field of fields) {
     const [fn, collection, card] = field.path;
     const navigation = navigationFunction(fn);
