@@ -171,15 +171,17 @@ export async function verifyQuickBooksAccount(
 ) {
   if (!quickbooksRealm.safeParse(realm).success) throw bad();
   const sandbox = process.env.QUICKBOOKS_ENVIRONMENT !== "production";
+  // The authorized request is realm-scoped. CompanyInfo.Id identifies the
+  // returned entity within that company and can differ from the realm ID.
   const account = z
-    .object({ CompanyInfo: z.object({ Id: quickbooksRealm }) })
+    .object({ CompanyInfo: z.object({ Id: z.string().min(1) }) })
     .safeParse(
       await sourceJson(
         `${quickbooksBase(realm, sandbox)}/companyinfo/${realm}`,
         bearer(tokens.access),
       ),
     );
-  if (!account.success || account.data.CompanyInfo.Id !== realm)
+  if (!account.success)
     throw new HttpError(
       422,
       "quickbooks_company",

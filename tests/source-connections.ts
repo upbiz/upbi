@@ -115,7 +115,7 @@ globalThis.fetch = async (input, init) => {
       "Bearer qb-token",
     );
     if (url.pathname.endsWith("/companyinfo/123"))
-      return Response.json({ CompanyInfo: { Id: "123" } });
+      return Response.json({ CompanyInfo: { Id: "1" } });
     assert.equal(url.pathname, "/v3/company/123/reports/ProfitAndLoss");
     assert.equal(url.searchParams.get("start_date"), "2020-02-01");
     assert.equal(url.searchParams.get("end_date"), "2020-02-29");
