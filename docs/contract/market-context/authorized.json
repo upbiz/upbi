@@ -1,0 +1,71 @@
+{
+  "profile": "business.market-context@1.0.0-rc.1",
+  "issuer": "https://issuer.example",
+  "businessId": "example-bakery",
+  "grant": {
+    "id": "example-owner-grant",
+    "app": "example-consumer",
+    "purpose": "team-recommendations",
+    "audience": "owner-team",
+    "expiresAt": "2030-01-01T00:00:00Z"
+  },
+  "cursor": "example-cursor-1",
+  "assertions": [
+    {
+      "revision": 1,
+      "strength": "unspecified",
+      "origin": "owner",
+      "method": "upbi.market-rules@1",
+      "review": "owner-confirmed",
+      "certainty": "explicit",
+      "observedAt": "2026-12-05T00:00:00Z",
+      "effectiveAt": null,
+      "rights": [
+        "evaluate",
+        "display"
+      ],
+      "id": "bread",
+      "term": "offering.product",
+      "value": "Wholesale bread",
+      "scope": "company",
+      "offeringId": null
+    },
+    {
+      "revision": 1,
+      "strength": "unspecified",
+      "origin": "owner",
+      "method": "upbi.market-rules@1",
+      "review": "owner-confirmed",
+      "certainty": "explicit",
+      "observedAt": "2026-12-05T00:00:00Z",
+      "effectiveAt": null,
+      "rights": [
+        "evaluate",
+        "display"
+      ],
+      "id": "routes",
+      "term": "market.served",
+      "value": "Two regional delivery routes",
+      "scope": "offering",
+      "offeringId": "bread"
+    },
+    {
+      "revision": 1,
+      "strength": "unspecified",
+      "origin": "owner",
+      "method": "upbi.market-rules@1",
+      "review": "owner-confirmed",
+      "certainty": "explicit",
+      "observedAt": "2026-12-05T00:00:00Z",
+      "effectiveAt": null,
+      "rights": [
+        "evaluate"
+      ],
+      "id": "roasters",
+      "term": "partner.class",
+      "value": "Coffee roasters",
+      "scope": "offering",
+      "offeringId": "bread"
+    }
+  ]
+}

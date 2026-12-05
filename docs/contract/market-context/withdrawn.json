@@ -1,0 +1,17 @@
+{
+  "profile": "business.market-context@1.0.0-rc.1",
+  "issuer": "https://issuer.example",
+  "businessId": "example-bakery",
+  "grant": {
+    "id": "example-owner-grant",
+    "app": "example-consumer",
+    "purpose": "team-recommendations",
+    "audience": "owner-team",
+    "expiresAt": "2030-01-01T00:00:00Z"
+  },
+  "cursor": "example-cursor-2",
+  "removed": [
+    "routes"
+  ],
+  "updated": []
+}
