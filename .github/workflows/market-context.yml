@@ -34,7 +34,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/market-bundle.mjs
       - run: node scripts/market-compat.mjs
-      - run: node --test docs/contract/market-context/consumer.test.mjs
+      - run: node --test docs/contract/market-context/consumer.test.mjs tests/market-contract.test.mjs
       - run: node --import tsx --test tests/catalog.test.ts tests/clients.test.ts tests/host-binding.test.ts tests/market-interpretation.test.ts
       - name: Start an independent synthetic issuer
         run: |

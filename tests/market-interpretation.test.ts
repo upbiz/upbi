@@ -20,6 +20,21 @@ test("mixed actuality and intent abstain until the owner clarifies", () => {
     ["industry.served", "industry.desired"],
   );
 });
+test("premises, served territory, capability and intended markets keep their roles", () => {
+  const facts = interpret(
+    "Our office is in Ohio. We currently deliver in Michigan. We can serve in Indiana. We plan to expand in Kentucky.",
+  );
+  assert.deepEqual(
+    facts.map(({ term, value }) => [term, value]),
+    [
+      ["location.premises", "Ohio"],
+      ["market.served", "Michigan"],
+      ["market.capable", "Indiana"],
+      ["market.intended", "Kentucky"],
+    ],
+  );
+});
+
 test("explicit constraints keep units, perspective and force", () => {
   assert.deepEqual(
     interpret("We require chains with at least five employees.").at(-1),
