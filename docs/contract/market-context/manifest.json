@@ -1,0 +1,31 @@
+{
+  "profile": "business.market-context@1.0.0-rc.1",
+  "catalog": "company.catalog@1.0.0",
+  "definitions": {
+    "profile.json": "cb6336af9adc8e39cf6c03988ed4f98b1118f243cdd1e62a989dc7e1deaa3bea",
+    "response.schema.json": "1dd9e077aa8dbab6842e4ec0f35fedc3456c5c9bd153c36557939418af9a634f",
+    "company-catalog.json": "f7c74eaea4ac050ad4f49a59175ddc009a98b976c83ed1d281a4e03a4ae027f8",
+    "registry.json": "30ef1ed670731c459752b5810e29d29003e25b3eb07146ffab74be39094ee2a3"
+  },
+  "files": {
+    "profile.json": "915ea7f5ca49b414ec7bc489319b18d1e2b454337e498b0a0d44a9347466f455",
+    "response.schema.json": "0c501cd4ff6568348aa694d092ed65a45b61706daa83a89200caa62c3361fe61",
+    "openapi.json": "83c106e4b7810b6dd25d662670253573cf2c99085bb096a23945d1569d01d97f",
+    "authorized.json": "0dc161d1ab55dce0336db3103fee86cb85efba7dbfc459a3f54d7ddb551ef489",
+    "redacted.json": "f8f700e9300f9092ba82ce525c47e619228616935ea3a5d403a52b0918178352",
+    "withdrawn.json": "9ab460be937d72998cd5bf105735fff8904e5f0ad38a45fc191ea3195c60a579",
+    "businesses.json": "ca5bf3ba15ebb937c203338f6ad4920c217416bf2592ea1c03d4751945a968a0",
+    "crm-mapping.json": "98e85acea6c60eed03917b0956e22f072050fdcfa8093d8b5f6f328d41e38bc8",
+    "crm-mapping.mjs": "0e0d1c16a4608d47f981df96944c25b9c1d14e37b2aea8ad55c7a84b6f0b386d",
+    "consumer.mjs": "f451351f85ad9c280b3174f8cf651080735e8613fbf87f032e87dda1a5ce1496",
+    "consumer.test.mjs": "41a45651b28d48ca873bff0c22ce8b90f651121bcd51864cf95c9e5a8eb04d30",
+    "audit-store.mjs": "2cbfec759fadc08594f5d3398e4c9470aa504aa1394f421c2d5cd5d7cff8239c",
+    "verify.mjs": "5731877b2599843cf86e0d9d3d36c607798e9ff50a450fdbecd2855c6bd39b37",
+    "check-http.mjs": "1131047ed06943306344c2fbd774a6b5ad91a3eb27530260d395d14581fcdd0b",
+    "conformance.mjs": "bf4dd26f73643d2d24c8d63adb2363ff37bdcc647ae05b5a5dec8f4e79e83409",
+    "HANDOFF.md": "1fd21f38bd6054848f228c051b2b169a2f3054bfe59b41faee9c43cdf2b47ff2",
+    "CHANGELOG.md": "689a054b0a515dccc83bee8a797a44d58a564b849679b99fe4238d1361b5d056",
+    "company-catalog.json": "28324784043a4978465b69ee7aae332278d6c505b0640e355ae1febe0c6d28fd",
+    "registry.json": "35f453a075df4e1382ddf5e23e91e80759d0e12e4d5c7a778a4988b65a2cf93c"
+  }
+}

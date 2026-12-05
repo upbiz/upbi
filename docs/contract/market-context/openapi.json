@@ -1,0 +1,166 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "UPBI market context",
+    "version": "1.0.0-rc.1"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/market-context/discover": {
+      "get": {
+        "operationId": "marketDiscover",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "profile",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business.market-context@1.0.0-rc.1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current authorized discover",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "issuer",
+                    "businessId",
+                    "profiles"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Inactive or missing grant"
+          },
+          "403": {
+            "description": "Wrong scope"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "406": {
+            "description": "Unsupported profile"
+          }
+        }
+      }
+    },
+    "/market-context/context": {
+      "get": {
+        "operationId": "marketContext",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business.market-context@1.0.0-rc.1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current authorized context",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "response.schema.json"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Inactive or missing grant"
+          },
+          "403": {
+            "description": "Wrong scope"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "406": {
+            "description": "Unsupported profile"
+          }
+        }
+      }
+    },
+    "/market-context/changes": {
+      "get": {
+        "operationId": "marketChanges",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business.market-context@1.0.0-rc.1"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current authorized changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "response.schema.json"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Inactive or missing grant"
+          },
+          "403": {
+            "description": "Wrong scope"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "406": {
+            "description": "Unsupported profile"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

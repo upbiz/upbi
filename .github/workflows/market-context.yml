@@ -1,0 +1,55 @@
+name: Market context conformance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: upbi_open_rc1
+          POSTGRES_USER: rc_test
+          POSTGRES_PASSWORD: synthetic-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rc_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://rc_test:synthetic-only@127.0.0.1:5432/upbi_open_rc1
+      UPBI_BASE_URL: http://127.0.0.1:4391
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/market-bundle.mjs
+      - run: node scripts/market-compat.mjs
+      - run: node --test docs/contract/market-context/consumer.test.mjs tests/market-contract.test.mjs
+      - run: node --import tsx --test tests/catalog.test.ts tests/clients.test.ts tests/host-binding.test.ts tests/market-interpretation.test.ts
+      - name: Start an independent synthetic issuer
+        run: |
+          node --import tsx scripts/migrate.ts
+          node scripts/market-fixture.mjs "$RUNNER_TEMP/market-fixture.json"
+          pnpm exec next build --webpack
+          pnpm exec next start --hostname 127.0.0.1 --port 4391 > "$RUNNER_TEMP/market-server.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS "$UPBI_BASE_URL/api/v1/catalog" -o /dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Run the published HTTP cases
+        run: node docs/contract/market-context/check-http.mjs "$RUNNER_TEMP/market-fixture.json"
+      - name: Check revocation deadlines and expired cursors
+        run: node scripts/check-market-lifecycle.mjs "$RUNNER_TEMP/market-fixture.json"
+      - name: Check source and owner authority and audit retention
+        run: node scripts/check-market-policy.mjs "$RUNNER_TEMP/market-fixture.json"

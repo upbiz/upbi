@@ -1,0 +1,41 @@
+{
+  "id": "hubspot-company-example@1.0.0",
+  "profile": "business.market-context@1.0.0-rc.1",
+  "properties": {
+    "name": {
+      "target": "company.name",
+      "kind": "direct"
+    },
+    "city": {
+      "target": "location.premises",
+      "kind": "reported locality"
+    },
+    "country_code": {
+      "target": "location.country",
+      "kind": "uppercase"
+    },
+    "numberofemployees": {
+      "target": "company.workforce",
+      "kind": "nonnegative integer"
+    },
+    "industry": {
+      "target": "industry.operates",
+      "kind": "classification",
+      "values": {
+        "INDUSTRIAL_MACHINERY": "industrial equipment",
+        "SOFTWARE": "software"
+      }
+    },
+    "desired_buyer": {
+      "target": "audience.desired",
+      "kind": "custom declared intent"
+    },
+    "lifecyclestage": {
+      "kind": "unsupported CRM-relative relationship"
+    },
+    "conservation_zone": {
+      "target": "example.museum:conservationZone",
+      "kind": "private extension"
+    }
+  }
+}

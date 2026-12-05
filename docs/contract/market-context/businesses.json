@@ -1,0 +1,80 @@
+[
+  {
+    "name": "Porchlight Dog Grooming",
+    "descriptions": [
+      {
+        "key": "grooming",
+        "text": "We provide mobile dog grooming. We can deliver in the Madison service area. Our ideal customers are households with puppies. We welcome referrals from trainers when a family is preparing for a first groom.",
+        "expect": {
+          "offering.service": "mobile dog grooming",
+          "market.capable": "the Madison service area",
+          "audience.desired": "households with puppies",
+          "partner.class": "trainers",
+          "referral.direction": "receive",
+          "referral.trigger": "a family is preparing for a first groom"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Prairie Pump Service",
+    "descriptions": [
+      {
+        "key": "pump",
+        "text": "We provide pump inspections. We operate in the industrial equipment industry. We serve municipal utilities. We only work on-site in Allen, Bourbon and Neosho counties. We do not offer emergency electrical work. We send emergency electrical jobs to licensed electricians.",
+        "expect": {
+          "market.capable": "Allen, Bourbon and Neosho counties",
+          "audience.reported": "municipal utilities",
+          "delivery.mode": "on-site",
+          "industry.operates": "industrial equipment",
+          "offering.exclusion": "emergency electrical work",
+          "referral.direction": "send",
+          "partner.class": "licensed electricians"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Archive Climate Desk",
+    "descriptions": [
+      {
+        "key": "review",
+        "text": "We provide remote environmental-data review. We have served historical societies. We want to reach museum operations teams. We can deliver across the United States. We prefer organizations with at least two sites.",
+        "expect": {
+          "audience.historical": "historical societies",
+          "audience.desired": "museum operations teams",
+          "market.capable": "the United States",
+          "audience.size": {
+            "dimension": "locationCount",
+            "min": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "Morning Loaf",
+    "descriptions": [
+      {
+        "key": "cakes",
+        "text": "Custom cakes are pickup only. Our ideal customers are local households.",
+        "expect": {
+          "offering.product": "Custom cakes",
+          "delivery.mode": "pickup",
+          "audience.desired": "local households"
+        }
+      },
+      {
+        "key": "bread",
+        "text": "We deliver wholesale bread to independent cafés along two regional routes. We welcome referrals from roasters. We do not offer mail-order bread.",
+        "expect": {
+          "offering.product": "wholesale bread",
+          "audience.reported": "independent cafés",
+          "market.served": "two regional routes",
+          "partner.class": "roasters",
+          "offering.exclusion": "mail-order bread"
+        }
+      }
+    ]
+  }
+]
