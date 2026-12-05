@@ -18,18 +18,23 @@ const ajv = new Ajv2020({
 addFormats(ajv);
 const validate = ajv.compile(await load("response.schema.json"));
 
-for (const [kind, envelope, field] of [
-  ["snapshot", authorized, "assertions"],
-  ["changes", withdrawn, "updated"],
-]) {
-  const response = (assertion) => ({ ...envelope, [field]: [assertion] });
-  const offering = authorized.assertions.find(
-    (a) => a.term === "offering.product",
-  );
-  const territory = authorized.assertions.find(
-    (a) => a.term === "market.served",
-  );
+const offering = authorized.assertions.find(
+  (a) => a.term === "offering.product",
+);
+const territory = authorized.assertions.find((a) => a.term === "market.served");
 
+for (const [kind, response] of [
+  [
+    "snapshot",
+    (fact) => ({
+      ...authorized,
+      assertions: authorized.assertions.map((a) =>
+        a.id === fact.id ? fact : a,
+      ),
+    }),
+  ],
+  ["changes", (fact) => ({ ...withdrawn, updated: [fact], removed: [] })],
+]) {
   test(`${kind} checks source wording and citation separately from display`, () => {
     for (const [detail, right, otherRight] of [
       ["wording", "wording", "cite"],
