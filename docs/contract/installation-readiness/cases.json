@@ -1,0 +1,54 @@
+{
+  "effectiveOn": "2027-01-01",
+  "baselinePercent": 30,
+  "newPercent": 40,
+  "asOf": "2027-01-08",
+  "cases": [
+    {
+      "reference": "K16",
+      "check": "finish",
+      "expected": "blocked",
+      "reason": "inspection_failed"
+    },
+    {
+      "reference": "K16",
+      "check": "installer",
+      "expected": "pending",
+      "reason": "recheck_date"
+    },
+    {
+      "reference": "K16",
+      "check": "finance",
+      "expected": "pending",
+      "reason": "clearance_missing"
+    },
+    {
+      "reference": "NEW-RETAIL",
+      "check": "finance",
+      "expected": "blocked",
+      "reason": "deposit_short",
+      "threshold": 40
+    },
+    {
+      "reference": "SIGNED-RETAIL",
+      "check": "finance",
+      "expected": "passed",
+      "reason": "cleared",
+      "threshold": 30
+    },
+    {
+      "reference": "APPROVED-DEALER",
+      "check": "finance",
+      "expected": "pending",
+      "reason": "clearance_missing",
+      "threshold": null
+    },
+    {
+      "reference": "EARLIER-UNSIGNED",
+      "check": "finance",
+      "expected": "pending",
+      "reason": "terms_unresolved",
+      "threshold": null
+    }
+  ]
+}
